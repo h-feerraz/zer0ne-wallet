@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_USER: test
+      POSTGRES_DB: zer0ne_wallet
+    ports:
+      - '5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data:size=1G
