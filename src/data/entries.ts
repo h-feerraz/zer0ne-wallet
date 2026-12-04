@@ -1,0 +1,66 @@
+import type { PrismaClient } from '../generated/prisma/client'
+import type { EntryStatus, EntryType } from '../entries/entry-types'
+
+export type EntryInput = {
+  type: EntryType
+  /** Calendar day as 'YYYY-MM-DD'. */
+  date: string
+  /** Integer cents, positive. */
+  amountCents: number
+  description: string
+}
+
+const toEntry = (row: {
+  id: string
+  type: EntryType
+  status: EntryStatus
+  date: Date
+  amountCents: number
+  description: string
+}) => ({
+  id: row.id,
+  type: row.type,
+  status: row.status,
+  date: row.date.toISOString().slice(0, 10),
+  amountCents: row.amountCents,
+  description: row.description,
+})
+
+export type Entry = ReturnType<typeof toEntry>
+
+// Every function takes the id of the session user and only touches that user's rows.
+
+export async function createEntry(db: PrismaClient, userId: string, input: EntryInput): Promise<Entry> {
+  const row = await db.entry.create({
+    data: { ...input, date: new Date(`${input.date}T00:00:00Z`), userId },
+  })
+  return toEntry(row)
+}
+
+export async function listEntries(db: PrismaClient, userId: string): Promise<Entry[]> {
+  const rows = await db.entry.findMany({ where: { userId }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] })
+  return rows.map(toEntry)
+}
+
+export async function updateEntry(
+  db: PrismaClient,
+  userId: string,
+  id: string,
+  changes: Partial<EntryInput>,
+): Promise<boolean> {
+  const { count } = await db.entry.updateMany({
+    where: { id, userId },
+    data: {
+      type: changes.type,
+      amountCents: changes.amountCents,
+      description: changes.description,
+      date: changes.date ? new Date(`${changes.date}T00:00:00Z`) : undefined,
+    },
+  })
+  return count > 0
+}
+
+export async function deleteEntry(db: PrismaClient, userId: string, id: string): Promise<boolean> {
+  const { count } = await db.entry.deleteMany({ where: { id, userId } })
+  return count > 0
+}
