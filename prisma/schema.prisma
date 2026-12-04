@@ -101,6 +101,7 @@ model Entry {
 
   @@index([userId, date])
   @@map("entry")
+}
 
 // Better Auth rate limiting, stored in the database because serverless instances do not share memory.
 model RateLimit {
