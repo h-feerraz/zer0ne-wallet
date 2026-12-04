@@ -1,12 +1,9 @@
 import { Suspense } from 'react'
-import { headers } from 'next/headers'
-import { redirect } from 'next/navigation'
-import { auth } from '@/auth/auth'
+import { requireSession } from '@/auth/require-user'
 import { SignOutButton } from './sign-out-button'
 
 async function Session({ children }: { children: React.ReactNode }) {
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session) redirect('/login')
+  const session = await requireSession()
 
   return (
     <>
