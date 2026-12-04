@@ -1,15 +1,18 @@
 'use client'
 
-import { startTransition, useActionState } from 'react'
+import { startTransition, useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ENTRY_TYPES, ENTRY_TYPE_LABELS, type EntryType } from '@/entries/entry-types'
 import type { EntryFormState } from './actions'
 
+/** 'daily' is a gasto do diário, offered only when registering something new. */
+export type FormEntryType = EntryType | 'daily'
+
 export type EntryFormDefaults = {
   id?: string
-  type: EntryType
+  type: FormEntryType
   date: string
   /** The amount as typed in the field, e.g. '1.234,56'. */
   amount: string
@@ -25,12 +28,19 @@ type Props = {
   hidden?: Record<string, string>
   /** Shows "repeat every N ..." with an optional end date (creating only). */
   withRecurrence?: boolean
+  /** Offers "Gasto do diário" as the first type (creating only). */
+  withDaily?: boolean
   submitLabel: string
   onSaved: () => void
 }
 
 // Lives inside a dialog, so closing the dialog discards its state, error included.
-export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, submitLabel, onSaved }: Props) {
+export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, withDaily = false, submitLabel, onSaved }: Props) {
+  const [type, setType] = useState<FormEntryType>(defaults.type)
+  const types: { value: FormEntryType; label: string }[] = [
+    ...(withDaily ? [{ value: 'daily' as const, label: 'Gasto do diário' }] : []),
+    ...ENTRY_TYPES.map((value) => ({ value, label: ENTRY_TYPE_LABELS[value] })),
+  ]
   const [state, formAction, pending] = useActionState(
     async (previous: EntryFormState, form: FormData) => {
       const next = await action(previous, form)
@@ -56,22 +66,23 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
         <input key={name} type='hidden' name={name} value={value} />
       ))}
       {fields === 'all' && (
-        <fieldset className='flex gap-4 text-sm'>
+        <fieldset className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
           <legend className='sr-only'>Tipo</legend>
-          {ENTRY_TYPES.map((type) => (
-            <label key={type} className='flex items-center gap-1.5'>
-              <input type='radio' name='type' value={type} defaultChecked={type === defaults.type} />
-              {ENTRY_TYPE_LABELS[type]}
+          {types.map(({ value, label }) => (
+            <label key={value} className='flex items-center gap-1.5'>
+              <input type='radio' name='type' value={value} checked={type === value} onChange={() => setType(value)} />
+              {label}
             </label>
           ))}
         </fieldset>
       )}
-      <Input name='date' type='date' defaultValue={defaults.date} required aria-label='Data' />
+      {/* With withDaily the form registers something new and its default date is today: a gasto do diário cannot be after it. */}
+      <Input name='date' type='date' defaultValue={defaults.date} max={withDaily && type === 'daily' ? defaults.date : undefined} required aria-label='Data' />
       <Input name='amount' inputMode='decimal' defaultValue={defaults.amount} placeholder='Valor (R$)' required aria-label='Valor' />
       {fields === 'all' && (
         <Input name='description' defaultValue={defaults.description} placeholder='Descrição' aria-label='Descrição' />
       )}
-      {withRecurrence && (
+      {withRecurrence && type !== 'daily' && (
         <fieldset className='flex flex-col gap-2 text-sm'>
           <legend className='mb-1 text-zinc-500'>Repetir (deixe em branco para não repetir)</legend>
           <div className='flex items-center gap-2'>

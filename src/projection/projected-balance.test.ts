@@ -14,7 +14,7 @@ describe('projectBalances', () => {
     const days = projectBalances([], today)
 
     expect(days).toHaveLength(365)
-    expect(days[0]).toEqual({ date: '2026-12-10', balance: 0, color: 'yellow', entries: [] })
+    expect(days[0]).toEqual({ date: '2026-12-10', balance: 0, color: 'yellow', entries: [], daily: { cents: 0, source: 'planned', expenses: [] } })
     expect(days.at(-1)?.date).toBe('2027-12-09')
   })
 
@@ -198,7 +198,7 @@ describe('projectBalances colors', () => {
       { type: 'expense', date: '2026-12-12', amountCents: 500, status: 'planned' },
     ] as const
 
-    const days = projectBalances(entries, today, 400)
+    const days = projectBalances(entries, today, { attentionThresholdCents: 400 })
 
     expect(days.slice(0, 3).map((day) => [day.balance, day.color])).toEqual([
       [1_000, 'green'],
@@ -209,5 +209,54 @@ describe('projectBalances colors', () => {
 
   it('uses a zero threshold by default', () => {
     expect(projectBalances([], today)[0].color).toBe('yellow')
+  })
+})
+
+// Diário: past days count only what was spent (zero without expenses), today counts what was spent
+// once there is anything and the planned daily spending until then, future days count the planned value.
+describe('projectBalances daily spending', () => {
+  const salary = { type: 'income', date: '2026-12-01', amountCents: 100_000, status: 'confirmed' } as const
+  const plannedDailyCents = 5_000
+
+  it('today without expenses uses the planned daily spending, and so does every future day', () => {
+    const days = projectBalances([salary], today, { daily: { plannedDailyCents, expenses: [] } })
+
+    expect(days[0].balance).toBe(95_000)
+    expect(days[0].daily).toEqual({ cents: 5_000, source: 'planned', expenses: [] })
+    expect(days[1].balance).toBe(90_000)
+    expect(days[2].daily).toEqual({ cents: 5_000, source: 'planned', expenses: [] })
+    expect(days.at(-1)?.balance).toBe(100_000 - 365 * 5_000)
+  })
+
+  it('today with expenses uses what was spent, even above the planned value', () => {
+    const lunch = { id: 'a', date: today, amountCents: 3_500, description: 'Almoço' }
+    const coffee = { id: 'b', date: today, amountCents: 4_000, description: '' }
+    const days = projectBalances([salary], today, { daily: { plannedDailyCents, expenses: [lunch, coffee] } })
+
+    expect(days[0].daily).toEqual({ cents: 7_500, source: 'spent', expenses: [lunch, coffee] })
+    expect(days[0].balance).toBe(92_500)
+    expect(days[1].balance).toBe(87_500) // tomorrow is back to the planned value
+  })
+
+  it('a past day without expenses counts as R$ 0, and a past day with expenses counts what was spent', () => {
+    const market = { id: 'c', date: '2026-12-08', amountCents: 2_000, description: 'Feira' }
+    const days = projectBalances([salary], today, { daily: { plannedDailyCents, expenses: [market] } })
+
+    // From the 1st to the 9th only the market counts; today still uses the planned value.
+    expect(days[0].balance).toBe(100_000 - 2_000 - 5_000)
+  })
+
+  it('colors the day after the daily spending', () => {
+    const days = projectBalances([salary], today, { attentionThresholdCents: 90_000, daily: { plannedDailyCents, expenses: [] } })
+
+    expect(days[0].color).toBe('green') // 95.000
+    expect(days[2].color).toBe('yellow') // 85.000
+  })
+
+  it('without planned daily spending, a day without expenses counts zero', () => {
+    const days = projectBalances([salary], today)
+
+    expect(days[0].balance).toBe(100_000)
+    expect(days[0].daily).toEqual({ cents: 0, source: 'planned', expenses: [] })
   })
 })

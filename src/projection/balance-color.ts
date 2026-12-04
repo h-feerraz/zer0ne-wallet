@@ -6,10 +6,9 @@ export function balanceColor(balanceCents: number, thresholdCents: number): Bala
   return balanceCents <= thresholdCents ? 'yellow' : 'green'
 }
 
-export type ThresholdSettings = { attentionThresholdCents: number | null }
+export type ThresholdSettings = { attentionThresholdCents: number | null; plannedDailySpendingCents: number | null }
 
 // Limite de atenção: the value the person set, else 7 times the planned daily spending.
-// Planned daily spending arrives with #11; until then the default is zero.
 export function attentionThreshold(settings: ThresholdSettings): number {
-  return settings.attentionThresholdCents ?? 0
+  return settings.attentionThresholdCents ?? 7 * (settings.plannedDailySpendingCents ?? 0)
 }

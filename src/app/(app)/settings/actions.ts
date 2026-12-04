@@ -2,14 +2,16 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/auth/require-user'
-import { saveAttentionThreshold } from '@/data/settings'
+import { saveSettings } from '@/data/settings'
 import { db } from '@/lib/db'
 import { parseReais } from '@/lib/money'
 
-export type SettingsFormState = { error?: string; saved?: number }
+export type SettingsField = 'attentionThreshold' | 'plannedDailySpending'
+export type SettingsFormState = { error?: string; field?: SettingsField; saved?: number }
 
-// Empty goes back to the default; zero is a valid threshold (only negative days are flagged).
-function readThreshold(text: string): number | null | { error: string } {
+// Empty means "not set" (the default); zero is a valid value.
+function readOptionalReais(form: FormData, field: SettingsField): number | null | { error: string } {
+  const text = String(form.get(field) ?? '').trim()
   if (text === '') return null
   if (/^0+(,0+)?$/.test(text)) return 0
   const parsed = parseReais(text)
@@ -21,11 +23,16 @@ function readThreshold(text: string): number | null | { error: string } {
 
 export async function saveSettingsAction(previous: SettingsFormState, form: FormData): Promise<SettingsFormState> {
   const userId = await requireUser()
-  const text = String(form.get('attentionThreshold') ?? '').trim()
-  const cents = readThreshold(text)
-  if (typeof cents === 'object' && cents !== null) return { ...previous, error: cents.error }
+  const plannedDailySpendingCents = readOptionalReais(form, 'plannedDailySpending')
+  if (typeof plannedDailySpendingCents === 'object' && plannedDailySpendingCents !== null) {
+    return { ...previous, error: plannedDailySpendingCents.error, field: 'plannedDailySpending' }
+  }
+  const attentionThresholdCents = readOptionalReais(form, 'attentionThreshold')
+  if (typeof attentionThresholdCents === 'object' && attentionThresholdCents !== null) {
+    return { ...previous, error: attentionThresholdCents.error, field: 'attentionThreshold' }
+  }
   try {
-    await saveAttentionThreshold(db, userId, cents)
+    await saveSettings(db, userId, { attentionThresholdCents, plannedDailySpendingCents })
   } catch (error) {
     console.error('Could not save the settings', error)
     return { ...previous, error: 'Não foi possível salvar. Tente de novo.' }

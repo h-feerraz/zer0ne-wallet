@@ -14,19 +14,20 @@ export function NewEntryButton({ today }: { today: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button size='icon-lg' aria-label='Novo lançamento' className='fixed right-6 bottom-6 size-14 rounded-full shadow-lg' />
+          <Button size='icon-lg' aria-label='Registrar gasto ou lançamento' className='fixed right-6 bottom-6 size-14 rounded-full shadow-lg' />
         }
       >
         <Plus />
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Novo lançamento</DialogTitle>
+          <DialogTitle>Registrar</DialogTitle>
         </DialogHeader>
         <EntryForm
           action={createEntryAction}
-          defaults={{ type: 'income', date: today, amount: '', description: '' }}
+          defaults={{ type: 'daily', date: today, amount: '', description: '' }}
           withRecurrence
+          withDaily
           submitLabel='Registrar'
           onSaved={() => setOpen(false)}
         />
