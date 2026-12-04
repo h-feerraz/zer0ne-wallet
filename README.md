@@ -34,6 +34,13 @@ O banco de produção é PostgreSQL no Supabase (São Paulo), ligado à Vercel p
 
 **Previews sem login:** como `BETTER_AUTH_*` valem só em Production, os previews da Vercel não permitem entrar (a URL deles não é a de `BETTER_AUTH_URL`). Isso é intencional.
 
+**Verificação após um deploy** (em https://zer0ne-wallet.vercel.app):
+
+1. Abrir `/` sem sessão redireciona para `/login`.
+2. Criar conta com um e-mail fora de `ALLOWED_EMAILS` é recusado com a mensagem de cadastro fechado.
+3. Entrar com a sua conta mostra o saldo de hoje no topo.
+4. Criar um lançamento muda o saldo de hoje (ou o saldo projetado do dia dele); depois, apague-o se for só um teste.
+
 ## Stack
 
 Next.js, TypeScript, Tailwind CSS e shadcn/ui. PostgreSQL com Prisma 7. Testes com Vitest.
