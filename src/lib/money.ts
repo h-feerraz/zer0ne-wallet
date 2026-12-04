@@ -3,6 +3,10 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 // Money is stored as integer cents and shown in reais.
 export const formatCents = (cents: number) => brl.format(cents / 100)
 
+// Cents as the text a person types in the amount field: '1.234,56', no currency sign.
+export const centsToReais = (cents: number) =>
+  (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 // The largest value of a 32-bit Postgres INTEGER, which is how amounts are stored.
 export const MAX_AMOUNT_CENTS = 2_147_483_647
 

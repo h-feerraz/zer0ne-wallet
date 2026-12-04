@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, isValidEntryDate, parseReais, parseReaisToCents, todayInSaoPaulo } from './money'
+import { centsToReais, formatCents, isValidEntryDate, parseReais, parseReaisToCents, todayInSaoPaulo } from './money'
 
 describe('parseReaisToCents', () => {
   it.each([
@@ -75,5 +75,17 @@ describe('isValidEntryDate', () => {
     '',
   ])('refuses %j', (date) => {
     expect(isValidEntryDate(date)).toBe(false)
+  })
+})
+
+describe('centsToReais', () => {
+  it.each([
+    [123456, '1.234,56'],
+    [1250, '12,50'],
+    [1, '0,01'],
+    [2_147_483_647, '21.474.836,47'],
+  ])('writes %i cents as %s, in the form the amount field accepts', (cents, text) => {
+    expect(centsToReais(cents)).toBe(text)
+    expect(parseReaisToCents(text)).toBe(cents)
   })
 })
