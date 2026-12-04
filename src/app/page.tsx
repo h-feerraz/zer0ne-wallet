@@ -1,4 +1,19 @@
+import { Suspense } from 'react'
+import { connection } from 'next/server'
 import { Button } from '@/components/ui/button'
+import { readGreeting } from '@/data/greeting'
+import { db } from '@/lib/db'
+
+// Provisional (#3): proves the path browser → app → database in production.
+async function Greeting() {
+  await connection()
+  const message = await readGreeting(db)
+  return (
+    <p className='text-sm text-zinc-500' data-testid='greeting'>
+      {message ?? 'Nenhuma saudação no banco.'}
+    </p>
+  )
+}
 
 export default function Home() {
   return (
@@ -9,6 +24,9 @@ export default function Home() {
         sem faltar dinheiro amanhã.
       </p>
       <Button>Ver Saldo</Button>
+      <Suspense fallback={<p className='text-sm text-zinc-500'>Carregando…</p>}>
+        <Greeting />
+      </Suspense>
     </main>
   )
 }
