@@ -7,7 +7,10 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    // Migrations need a direct connection; Supabase's pooled URL does not support them.
-    url: process.env['DIRECT_URL'] ?? process.env['DATABASE_URL'],
+    // Migrations need a session connection; Supabase's transaction pooler does not support them.
+    // On Vercel there is no fallback, so a missing DIRECT_URL fails clearly instead of hitting the pooler.
+    url: process.env['VERCEL']
+      ? process.env['DIRECT_URL']
+      : (process.env['DIRECT_URL'] ?? process.env['DATABASE_URL']),
   },
 })
