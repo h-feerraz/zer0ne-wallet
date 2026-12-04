@@ -84,3 +84,9 @@ export async function confirmEntry(
   })
   return count > 0
 }
+
+// Undo the check while keeping the last dates and values the owner entered.
+export async function undoEntryCheck(db: PrismaClient, userId: string, id: string): Promise<boolean> {
+  const { count } = await db.entry.updateMany({ where: { id, userId, status: 'confirmed' }, data: { status: 'planned' } })
+  return count > 0
+}

@@ -8,7 +8,7 @@ Excluir a regra inteira apaga a regra e as ocorrências ainda calculadas, mas ma
 
 Excluir a regra também apaga as exceções dela e as ocorrências previstas que já tenham lançamento próprio (as de "editar só este"). Um lançamento ligado e confirmado não pode ser excluído sozinho, porque o dinheiro se moveu e a ocorrência calculada voltaria como atrasada; um ligado e previsto é excluído com "excluir só esta", que o troca por uma exceção.
 
-Uma recorrência paga no cartão (#13) ganhará na regra um campo opcional de cartão. Nesse caso a ocorrência gera uma compra no cartão, que cai na fatura, e não um lançamento; `OccurrenceEntry` serve só às regras de entrada, saída e economia.
+Uma recorrência paga no cartão (#13) usa um vínculo opcional com o cartão e gera compras que compõem a fatura. O fechamento e o vencimento são guardados com a compra ou a regra. Assim, editar um cartão mantém os vencimentos já previstos. Confirmar uma fatura registra o pagamento e o total das compras usado para calcular a diferença. Editar uma recorrência conserva as compras com parcelas já pagas e aplica os novos valores às demais.
 
 Para não encher o dia de hoje de atrasados, uma regra nova que começaria com mais de 400 ocorrências antes de hoje é recusada.
 
@@ -19,3 +19,5 @@ Para não encher o dia de hoje de atrasados, uma regra nova que começaria com m
 - **Todas**: altera tipo, valor e descrição da regra e de todos os lançamentos ligados, os confirmados também, sem mexer nas datas. Antes disso o aviso mostra quantos confirmados mudam e quanto o saldo muda (`allEditImpact`, função pura). O aviso vem do servidor: o formulário volta com a contagem e o impacto que a pessoa viu, e se a edição mudou os números o aviso aparece de novo. Um confirmado já igual ao novo valor não conta.
 - A data do formulário só vale para "só esta"; nos outros escopos a data de cada ocorrência vem da regra.
 - Excluir "só esta" cria a exceção; só um lançamento previsto pode ser trocado por ela.
+
+O botão de desfazer confirmação devolve o lançamento ao status previsto com sua data e seu valor atuais. A tela de recorrências permite restaurar a exceção de uma ocorrência e alterar a frequência ou a data final. Lançamentos confirmados que deixarem de corresponder a uma ocorrência continuam como lançamentos independentes.

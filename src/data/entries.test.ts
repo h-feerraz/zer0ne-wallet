@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalTestDb } from '../test/local-db'
-import { confirmEntry, createEntry, deleteEntry, listEntries, updateEntry } from './entries'
+import { confirmEntry, createEntry, deleteEntry, listEntries, undoEntryCheck, updateEntry } from './entries'
 
 // Integration test (seam 2): runs against the disposable test database (docker compose up -d).
 const db = createLocalTestDb()
@@ -78,6 +78,17 @@ describe('entries', () => {
 
       expect(await confirmEntry(db, userA, entryOfB.id, { date: '2026-11-28', amountCents: 1 })).toBe(false)
       expect(await listEntries(db, userB)).toEqual([entryOfB])
+    })
+
+    it('lets only the owner undo a check while retaining the latest date and amount', async () => {
+      const entry = await createEntry(db, userB, input)
+      await confirmEntry(db, userB, entry.id, { date: '2026-11-28', amountCents: 99_900 })
+
+      expect(await undoEntryCheck(db, userA, entry.id)).toBe(false)
+      expect(await undoEntryCheck(db, userB, entry.id)).toBe(true)
+      expect(await listEntries(db, userB)).toEqual([
+        { ...entry, status: 'planned', date: '2026-11-28', amountCents: 99_900 },
+      ])
     })
 
     it('does nothing for an entry that does not exist', async () => {

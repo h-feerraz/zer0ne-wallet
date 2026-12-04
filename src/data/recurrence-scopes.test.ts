@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { occurrences } from '../recurrence/occurrences'
 import { createLocalTestDb } from '../test/local-db'
+import { restoreOccurrence, updateRepetition } from './recurrence-management'
 import { listEntries } from './entries'
 import { confirmOccurrence, createRecurrence, deleteRecurrence, listRecurrences } from './recurrences'
 import { editAll, editFollowing, editOnlyThis, previewEditAll, skipOccurrence, listSkips } from './recurrence-scopes'
@@ -79,6 +80,7 @@ describe('skipping one occurrence (delete only this)', () => {
     expect(await skipOccurrence(db, userA, input)).toBe(true)
     expect(await skipOccurrence(db, userA, input)).toBe(false)
     expect(await listSkips(db, userA)).toEqual([input])
+    expect(await confirm(rule.id, input.occurrenceDate)).toBeNull()
   })
 
   it('refuses a date the rule does not produce and another user’s rule; user B does not read the skips', async () => {
@@ -215,4 +217,28 @@ describe('all occurrences', () => {
     expect(await previewEditAll(db, userA, { recurrenceId: rule.id, ...changes })).toEqual({ count: 2, balanceChangeCents: -30_000 })
     expect(await previewEditAll(db, userB, { recurrenceId: rule.id, ...changes })).toBeNull()
   })
+})
+
+it('restores a skipped occurrence only for its owner', async () => {
+  const rule = await createRecurrence(db, userA, rent)
+  const key = { recurrenceId: rule.id, occurrenceDate: '2027-02-05' }
+  await skipOccurrence(db, userA, key)
+  expect(await restoreOccurrence(db, userB, key)).toBe(false)
+  expect(await restoreOccurrence(db, userA, key)).toBe(true)
+  expect(await listSkips(db, userA)).toEqual([])
+})
+
+it('changes a rule cadence and end date while preserving actual confirmed entries', async () => {
+  const rule = await createRecurrence(db, userA, rent)
+  const key = { recurrenceId: rule.id, occurrenceDate: '2027-03-05' }
+  await skipOccurrence(db, userA, key)
+  await confirm(rule.id, '2027-02-05', 95000)
+  const newPattern = { every: { count: 2, unit: 'month' }, endDate: '2027-04-01' } as const
+
+  expect(await updateRepetition(db, userB, rule.id, newPattern, rent.startDate)).toBe(false)
+  expect(await updateRepetition(db, userA, rule.id, newPattern, rent.startDate)).toBe(true)
+  const [updated] = await listRecurrences(db, userA)
+  expect(occurrences(updated, rent.startDate, '2028-01-01')).toEqual(['2027-01-05', '2027-03-05'])
+  expect(await listSkips(db, userA)).toEqual([key])
+  expect(await listEntries(db, userA)).toMatchObject([{ status: 'confirmed', amountCents: 95000, recurrenceId: null, occurrenceDate: null }])
 })
