@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { startTransition, useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -41,7 +41,16 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
   )
 
   return (
-    <form action={formAction} className='flex flex-col gap-4'>
+    // Submitting through onSubmit, not the form's action prop, keeps what was typed after an error:
+    // React 19 clears a form submitted through its action prop.
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        startTransition(() => formAction(form))
+      }}
+      className='flex flex-col gap-4'
+    >
       {defaults.id && <input type='hidden' name='id' value={defaults.id} />}
       {Object.entries(hidden ?? {}).map(([name, value]) => (
         <input key={name} type='hidden' name={name} value={value} />
