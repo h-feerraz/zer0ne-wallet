@@ -18,6 +18,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   entries       Entry[]
+  settings      Settings?
 
   @@map("user")
 }
@@ -106,4 +107,14 @@ model RateLimit {
   lastRequest BigInt
 
   @@map("rateLimit")
+}
+
+// Configuração: one row per user, created on first save. Null means "use the default".
+model Settings {
+  userId                  String   @id
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attentionThresholdCents Int?
+  updatedAt               DateTime @updatedAt
+
+  @@map("settings")
 }

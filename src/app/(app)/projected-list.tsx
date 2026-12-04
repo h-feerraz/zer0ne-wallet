@@ -4,7 +4,9 @@ import { formatCents } from '@/lib/money'
 import { entryStatus, type DisplayStatus } from '@/entries/entry-status'
 import { EntryActions } from './entry-actions'
 import type { Entry } from '@/data/entries'
+import { balanceColor } from '@/projection/balance-color'
 import type { ProjectedDay } from '@/projection/projected-balance'
+import { BALANCE_COLOR_CLASS } from './balance-color-class'
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
@@ -46,7 +48,7 @@ function Chevron() {
   return <ChevronDown aria-hidden className='size-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180' />
 }
 
-function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boolean; today: string }) {
+function Day({ day, isToday, today, threshold }: { day: ProjectedDay<Entry>; isToday: boolean; today: string; threshold: number }) {
   const count = day.entries.length
   const overdue = day.entries.filter((entry) => entryStatus(entry, today) === 'overdue').length
   return (
@@ -66,7 +68,7 @@ function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boole
             </span>
           </span>
           <span className='flex items-center gap-2'>
-            <span className={day.balance < 0 ? 'text-red-600' : ''}>{formatCents(day.balance)}</span>
+            <span className={BALANCE_COLOR_CLASS[balanceColor(day.balance, threshold)]}>{formatCents(day.balance)}</span>
             <Chevron />
           </span>
         </summary>
@@ -77,7 +79,7 @@ function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boole
 }
 
 // Visualização Lista: one row per day, grouped by month. Tapping a day opens its entries.
-export function ProjectedList({ days, today }: { days: ProjectedDay<Entry>[]; today: string }) {
+export function ProjectedList({ days, today, threshold }: { days: ProjectedDay<Entry>[]; today: string; threshold: number }) {
   const months = Map.groupBy(days, (day) => day.date.slice(0, 7))
   return (
     <div className='mx-auto flex w-full max-w-md flex-col gap-4 px-6 pb-24'>
@@ -88,7 +90,7 @@ export function ProjectedList({ days, today }: { days: ProjectedDay<Entry>[]; to
           </h2>
           <ul className='divide-y'>
             {monthDays.map((day) => (
-              <Day key={day.date} day={day} isToday={day === days[0]} today={today} />
+              <Day key={day.date} day={day} isToday={day === days[0]} today={today} threshold={threshold} />
             ))}
           </ul>
         </section>
