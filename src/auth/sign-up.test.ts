@@ -1,16 +1,9 @@
-import 'dotenv/config'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { createDbClient } from '../lib/db'
+import { createLocalTestDb } from '../test/local-db'
 import { createAuth } from './auth'
 
 // Integration test (seam 2): runs against the disposable test database (docker compose up -d).
-// It deletes data, so it refuses any database that is not on this machine.
-const url = process.env.DATABASE_URL ?? ''
-if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) {
-  throw new Error('Integration tests run only against a local test database.')
-}
-
-const db = createDbClient(url)
+const db = createLocalTestDb()
 const auth = createAuth({ db, allowedEmails: ['ana@example.com'] })
 
 beforeEach(async () => {
