@@ -1,4 +1,4 @@
-export type EntryType = 'income' | 'expense' | 'saving'
+import type { EntryType } from '../entries/entry-types'
 
 export type BalanceEntry = {
   type: EntryType

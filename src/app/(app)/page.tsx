@@ -2,12 +2,11 @@ import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
 import { listEntries } from '@/data/entries'
+import { ENTRY_TYPE_LABELS } from '@/entries/entry-types'
 import { db } from '@/lib/db'
 import { formatCents, todayInSaoPaulo } from '@/lib/money'
 import { todaysBalance } from '@/projection/todays-balance'
 import { NewEntryButton } from './new-entry-button'
-
-const TYPE_LABEL = { income: 'Entrada', expense: 'Saída', saving: 'Economia' } as const
 
 async function Entries({ today }: { today: string }) {
   const entries = await listEntries(db, await requireUser())
@@ -33,9 +32,9 @@ async function Entries({ today }: { today: string }) {
         {entries.map((entry) => (
           <li key={entry.id} className='flex items-center justify-between gap-4 py-3 text-sm'>
             <div className='flex flex-col'>
-              <span>{entry.description || TYPE_LABEL[entry.type]}</span>
+              <span>{entry.description || ENTRY_TYPE_LABELS[entry.type]}</span>
               <span className='text-xs text-zinc-500'>
-                {TYPE_LABEL[entry.type]} · {entry.date.split('-').reverse().join('/')}
+                {ENTRY_TYPE_LABELS[entry.type]} · {entry.date.split('-').reverse().join('/')}
                 {entry.date > today && ' · futuro'}
               </span>
             </div>

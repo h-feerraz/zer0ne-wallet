@@ -1,5 +1,5 @@
 import type { PrismaClient } from '../generated/prisma/client'
-import type { EntryType } from '../projection/todays-balance'
+import type { EntryStatus, EntryType } from '../entries/entry-types'
 
 export type EntryInput = {
   type: EntryType
@@ -13,7 +13,7 @@ export type EntryInput = {
 const toEntry = (row: {
   id: string
   type: EntryType
-  status: 'planned' | 'confirmed'
+  status: EntryStatus
   date: Date
   amountCents: number
   description: string
@@ -48,10 +48,14 @@ export async function updateEntry(
   id: string,
   changes: Partial<EntryInput>,
 ): Promise<boolean> {
-  const { date, ...rest } = changes
   const { count } = await db.entry.updateMany({
     where: { id, userId },
-    data: { ...rest, ...(date && { date: new Date(`${date}T00:00:00Z`) }) },
+    data: {
+      type: changes.type,
+      amountCents: changes.amountCents,
+      description: changes.description,
+      date: changes.date ? new Date(`${changes.date}T00:00:00Z`) : undefined,
+    },
   })
   return count > 0
 }
