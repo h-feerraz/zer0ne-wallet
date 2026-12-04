@@ -1,4 +1,4 @@
-import { type BalanceEntry } from './todays-balance'
+import { type BalanceEntry, signedAmount as signed } from './todays-balance'
 
 export type ProjectedDay<E extends BalanceEntry = BalanceEntry> = {
   /** Calendar day as 'YYYY-MM-DD' (America/Sao_Paulo). */
@@ -21,8 +21,6 @@ function addMonths(date: string, months: number): string {
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   return format(Date.UTC(year, month, Math.min(+date.slice(8, 10), lastDay)))
 }
-
-const signed = ({ type, amountCents }: BalanceEntry) => (type === 'income' ? amountCents : -amountCents)
 
 // Saldo projetado of each day from today up to, not including, the same date 12 months later.
 // One pass over the entries: no work per day beyond adding that day's entries.

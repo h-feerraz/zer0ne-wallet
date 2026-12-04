@@ -7,7 +7,7 @@ import { formatCents, todayInSaoPaulo } from '@/lib/money'
 import { projectBalances } from '@/projection/projected-balance'
 import { todaysBalance } from '@/projection/todays-balance'
 import { NewEntryButton } from './new-entry-button'
-import { ProjectedList } from './projected-list'
+import { PastEntries, ProjectedList } from './projected-list'
 
 async function Entries({ today }: { today: string }) {
   const entries = await listEntries(db, await requireUser())
@@ -29,6 +29,7 @@ async function Entries({ today }: { today: string }) {
           Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
         </p>
       )}
+      <PastEntries entries={entries.filter((entry) => entry.date < today)} />
       <ProjectedList days={projectBalances(entries, today)} />
       <NewEntryButton today={today} />
     </>

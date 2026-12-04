@@ -95,4 +95,28 @@ describe('projectBalances', () => {
     const fromLeapDay = projectBalances([], '2028-02-29')
     expect(fromLeapDay.at(-1)?.date).toBe('2029-02-27')
   })
+
+  it('does not depend on the order of the entries', () => {
+    const entries = [
+      { type: 'expense', date: '2026-12-20', amountCents: 5_000 },
+      { type: 'income', date: '2026-12-01', amountCents: 20_000 },
+      { type: 'income', date: '2026-12-15', amountCents: 1_000 },
+    ] as const
+
+    const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date))
+    expect(projectBalances(entries, today).map((day) => day.balance)).toEqual(
+      projectBalances(sorted, today).map((day) => day.balance),
+    )
+  })
+
+  it('keeps a flat balance when every entry is in the past', () => {
+    const entries = [
+      { type: 'income', date: '2026-11-01', amountCents: 50_000 },
+      { type: 'expense', date: '2026-12-09', amountCents: 20_000 },
+    ] as const
+
+    const days = projectBalances(entries, today)
+    expect(new Set(days.map((day) => day.balance))).toEqual(new Set([30_000]))
+    expect(days.every((day) => day.entries.length === 0)).toBe(true)
+  })
 })
