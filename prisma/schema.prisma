@@ -8,16 +8,17 @@ datasource db {
 }
 
 model User {
-  id            String    @id
+  id            String       @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String       @unique
+  emailVerified Boolean      @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
   sessions      Session[]
   accounts      Account[]
   entries       Entry[]
+  recurrences   Recurrence[]
   settings      Settings?
 
   @@map("user")
@@ -84,17 +85,22 @@ enum EntryStatus {
 // Lançamento. Amounts are integer cents, always positive; the type gives the sign.
 // "Overdue" is not stored: it is a planned entry whose date has passed.
 model Entry {
-  id          String      @id @default(cuid())
-  userId      String
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type        EntryType
-  status      EntryStatus @default(planned)
-  date        DateTime    @db.Date
-  amountCents Int
-  description String      @default("")
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           EntryType
+  status         EntryStatus @default(planned)
+  date           DateTime    @db.Date
+  amountCents    Int
+  description    String      @default("")
+  // Set when this entry stands in for one occurrence of a recurrence (see ADR 0002).
+  recurrenceId   String?
+  recurrence     Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  occurrenceDate DateTime?   @db.Date
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
+  @@unique([recurrenceId, occurrenceDate])
   @@index([userId, date])
   @@map("entry")
 }
@@ -107,6 +113,33 @@ model RateLimit {
   lastRequest BigInt
 
   @@map("rateLimit")
+}
+
+enum RecurrenceUnit {
+  day
+  week
+  month
+  year
+}
+
+// Recorrência: a rule. Its occurrences are calculated, not stored (ADR 0002).
+model Recurrence {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          EntryType
+  amountCents   Int
+  description   String         @default("")
+  startDate     DateTime       @db.Date
+  intervalCount Int
+  intervalUnit  RecurrenceUnit
+  endDate       DateTime?      @db.Date
+  entries       Entry[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([userId])
+  @@map("recurrence")
 }
 
 // Configuração: one row per user, created on first save. Null means "use the default".
