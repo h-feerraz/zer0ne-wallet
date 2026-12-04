@@ -3,9 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/auth/require-user'
 import { confirmEntry, createEntry, deleteEntry, updateEntry } from '@/data/entries'
+import { confirmOccurrence, createRecurrence, deleteRecurrence } from '@/data/recurrences'
 import { ENTRY_TYPES, type EntryType } from '@/entries/entry-types'
 import { db } from '@/lib/db'
 import { isValidEntryDate, parseReais } from '@/lib/money'
+import type { RecurrenceUnit } from '@/recurrence/occurrences'
 
 // `saved` counts successful saves, so a form can tell a new success from an old one.
 export type EntryFormState = { error?: string; saved?: number }
@@ -48,18 +50,39 @@ async function save(previous: EntryFormState, run: () => Promise<boolean>, notFo
   return { saved: (previous.saved ?? 0) + 1 }
 }
 
+const UNITS: readonly RecurrenceUnit[] = ['day', 'week', 'month', 'year']
+
+// The "repeat every N ..." part of the form. An empty interval means the entry does not repeat.
+function readRepeat(form: FormData, startDate: string): Failure | { every: { count: number; unit: RecurrenceUnit }; endDate: string | null } | null {
+  const text = String(form.get('every') ?? '').trim()
+  if (text === '') return null
+  const count = Number(text)
+  const unit = UNITS.find((u) => u === form.get('unit'))
+  if (!/^\d+$/.test(text) || count < 1 || count > 999 || !unit) return { error: 'Informe o intervalo da repetição, de 1 a 999.' }
+  const endDate = String(form.get('endDate') ?? '')
+  if (endDate === '') return { every: { count, unit }, endDate: null }
+  if (!isValidEntryDate(endDate)) return { error: 'Informe uma data final válida.' }
+  if (endDate < startDate) return { error: 'A data final não pode ser antes da primeira data.' }
+  return { every: { count, unit }, endDate }
+}
+
 export async function createEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
   const fields = readEntryFields(form)
   if ('error' in fields) return { ...previous, error: fields.error }
-  return save(
-    previous,
-    async () => {
-      await createEntry(db, userId, fields)
+  const repeat = readRepeat(form, fields.date)
+  if (repeat && 'error' in repeat) return { ...previous, error: repeat.error }
+  if (repeat) {
+    const { date, ...rest } = fields
+    return save(previous, async () => {
+      await createRecurrence(db, userId, { ...rest, startDate: date, ...repeat })
       return true
-    },
-    SAVE_ERROR,
-  )
+    }, SAVE_ERROR)
+  }
+  return save(previous, async () => {
+    await createEntry(db, userId, fields)
+    return true
+  }, SAVE_ERROR)
 }
 
 export async function updateEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
@@ -83,4 +106,28 @@ export async function confirmEntryAction(previous: EntryFormState, form: FormDat
 export async function deleteEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
   return save(previous, () => deleteEntry(db, userId, String(form.get('id') ?? '')), 'Lançamento não encontrado.')
+}
+
+// The check on one occurrence of a recurrence. `recurrenceId` and `occurrenceDate` come from the
+// form, but the rule is looked up with the session user, so another user's rule is not found.
+export async function confirmOccurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  const actual = readDateAndAmount(form)
+  if ('error' in actual) return { ...previous, error: actual.error }
+  return save(
+    previous,
+    async () =>
+      (await confirmOccurrence(db, userId, {
+        recurrenceId: String(form.get('recurrenceId') ?? ''),
+        occurrenceDate: String(form.get('occurrenceDate') ?? ''),
+        date: actual.date,
+        amountCents: actual.amountCents,
+      })) !== null,
+    'Lançamento não encontrado.',
+  )
+}
+
+export async function deleteRecurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  return save(previous, () => deleteRecurrence(db, userId, String(form.get('recurrenceId') ?? '')), 'Recorrência não encontrada.')
 }
