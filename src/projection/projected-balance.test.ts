@@ -109,10 +109,10 @@ describe('projectBalances', () => {
     )
   })
 
-  it('keeps a flat balance when every entry is in the past', () => {
+  it('keeps a flat balance when every entry is confirmed and in the past', () => {
     const entries = [
-      { type: 'income', date: '2026-11-01', amountCents: 50_000, status: 'planned' },
-      { type: 'expense', date: '2026-12-09', amountCents: 20_000, status: 'planned' },
+      { type: 'income', date: '2026-11-01', amountCents: 50_000, status: 'confirmed' },
+      { type: 'expense', date: '2026-12-09', amountCents: 20_000, status: 'confirmed' },
     ] as const
 
     const days = projectBalances(entries, today)
