@@ -1,4 +1,7 @@
+'use client'
+
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { formatCents } from '@/lib/money'
@@ -18,16 +21,25 @@ const calendarColors: Record<BalanceColor, { className: string; label: string }>
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const dateLink = (date: string) => `/?day=${date}`
 
+// The entire projection is already available here. Keep changing its presentation local while
+// retaining shareable URLs and browser history; mutations still refresh data from the server.
+function ProjectionLink({ href, children, ...props }: React.ComponentProps<typeof Link>) {
+  return <Link {...props} href={href} prefetch={false} onNavigate={(event) => {
+    event.preventDefault()
+    window.history.pushState(null, '', String(href))
+  }}>{children}</Link>
+}
+
 function MonthNavigation({ date, previous, next }: { date: string; previous?: string; next?: string }) {
   const style = buttonVariants({ variant: 'outline', size: 'icon-lg', className: 'size-11' })
   return (
     <nav aria-label='Navegação do calendário' className='flex items-center justify-between gap-2'>
       {previous ? (
-        <Link href={dateLink(previous)} prefetch={false} scroll={false} aria-label='Mês anterior' className={style}><ChevronLeft /></Link>
+        <ProjectionLink href={dateLink(previous)} scroll={false} aria-label='Mês anterior' className={style}><ChevronLeft /></ProjectionLink>
       ) : <button disabled aria-label='Mês anterior' className={style}><ChevronLeft /></button>}
       <h2 className='text-center text-sm font-semibold capitalize'>{monthLabel.format(parseDay(date))}</h2>
       {next ? (
-        <Link href={dateLink(next)} prefetch={false} scroll={false} aria-label='Próximo mês' className={style}><ChevronRight /></Link>
+        <ProjectionLink href={dateLink(next)} scroll={false} aria-label='Próximo mês' className={style}><ChevronRight /></ProjectionLink>
       ) : <button disabled aria-label='Próximo mês' className={style}><ChevronRight /></button>}
     </nav>
   )
@@ -56,15 +68,15 @@ function MonthView({ days, selected, today }: { days: WalletDay[]; selected: Wal
           const color = calendarColors[day.color]
           const isSelected = date === selected.date
           return (
-            <Link
-              key={date} href={dateLink(date)} prefetch={false} scroll={false}
+            <ProjectionLink
+              key={date} href={dateLink(date)} scroll={false}
               aria-current={isSelected ? 'true' : undefined}
               aria-label={`${date === today ? 'Hoje, ' : ''}${dayLabel.format(parseDay(date))}. Saldo ${formatCents(day.balance)}. ${color.label}.`}
               className={`flex min-h-12 min-w-0 flex-col items-center justify-center rounded-md border text-center leading-tight hover:brightness-95 focus-visible:outline-2 ${color.className} ${isSelected ? 'border-current font-semibold' : 'border-transparent'}`}
             >
               <span className='text-xs'>{index + 1}</span>
               <span className='whitespace-nowrap text-[0.625rem] sm:text-xs'>{compactAmount.format(day.balance / 100)}</span>
-            </Link>
+            </ProjectionLink>
           )
         })}
       </div>
@@ -82,22 +94,21 @@ function MonthView({ days, selected, today }: { days: WalletDay[]; selected: Wal
   )
 }
 
-export function ProjectionViews({ days, today, view, date, history }: {
+export function ProjectionViews({ days, today, history }: {
   days: WalletDay[]
   today: string
-  view?: string | string[]
-  date?: string | string[]
   history: React.ReactNode
 }) {
-  const showList = view === 'list'
-  const selected = days.find((day) => day.date === date) ?? days[0]
+  const search = useSearchParams()
+  const showList = search.get('view') === 'list'
+  const selected = days.find((day) => day.date === search.get('day')) ?? days[0]
   return (
     <>
       <nav aria-label='Visualização da projeção' className='flex justify-center gap-2 px-4 py-3'>
-        <Link href={dateLink(selected.date)} scroll={false} aria-current={!showList ? 'page' : undefined}
-          className={buttonVariants({ variant: showList ? 'outline' : 'default', className: 'min-h-11 min-w-20' })}>Mês</Link>
-        <Link href={`/?view=list&day=${selected.date}`} scroll={false} aria-current={showList ? 'page' : undefined}
-          className={buttonVariants({ variant: showList ? 'default' : 'outline', className: 'min-h-11 min-w-20' })}>Lista</Link>
+        <ProjectionLink href={dateLink(selected.date)} scroll={false} aria-current={!showList ? 'page' : undefined}
+          className={buttonVariants({ variant: showList ? 'outline' : 'default', className: 'min-h-11 min-w-20' })}>Mês</ProjectionLink>
+        <ProjectionLink href={`/?view=list&day=${selected.date}`} scroll={false} aria-current={showList ? 'page' : undefined}
+          className={buttonVariants({ variant: showList ? 'default' : 'outline', className: 'min-h-11 min-w-20' })}>Lista</ProjectionLink>
       </nav>
       {showList ? (
         <>

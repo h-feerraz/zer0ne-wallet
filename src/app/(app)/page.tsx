@@ -19,10 +19,9 @@ import { NewEntryButton } from './new-entry-button'
 import { PastEntries, type WalletEntry } from './projected-list'
 import { ProjectionViews } from './projection-views'
 
-type Search = { view?: string | string[]; day?: string | string[] }
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
-async function Entries({ today, search }: { today: string; search: Search }) {
+async function Entries({ today }: { today: string }) {
   const userId = await requireUser()
   const [saved, rules, skips, settings, dailyExpenses, cards, statements] = await Promise.all([
     listEntries(db, userId),
@@ -94,7 +93,7 @@ async function Entries({ today, search }: { today: string; search: Search }) {
         </p>
       )}
       <ProjectionViews
-        days={days} today={today} view={search.view} date={search.day}
+        days={days} today={today}
         history={
           <PastEntries
             entries={entries.filter((entry) => entry.date < today && entry.status === 'confirmed')}
@@ -108,18 +107,18 @@ async function Entries({ today, search }: { today: string; search: Search }) {
   )
 }
 
-export default function Home({ searchParams }: { searchParams: Promise<Search> }) {
+export default function Home() {
   return (
     <main className='flex flex-1 flex-col'>
       <Suspense fallback={<p className='py-8 text-center text-sm text-muted-foreground'>Carregando…</p>}>
-        <EntriesWithToday searchParams={searchParams} />
+        <EntriesWithToday />
       </Suspense>
     </main>
   )
 }
 
 // "Today" depends on the clock, so it is read at request time, not at build time.
-async function EntriesWithToday({ searchParams }: { searchParams: Promise<Search> }) {
+async function EntriesWithToday() {
   await connection()
-  return <Entries today={todayInSaoPaulo()} search={await searchParams} />
+  return <Entries today={todayInSaoPaulo()} />
 }
