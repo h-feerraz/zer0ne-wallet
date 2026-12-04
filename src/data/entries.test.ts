@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalTestDb } from '../test/local-db'
-import { createEntry, deleteEntry, listEntries, updateEntry } from './entries'
+import { confirmEntry, createEntry, deleteEntry, listEntries, updateEntry } from './entries'
 
 // Integration test (seam 2): runs against the disposable test database (docker compose up -d).
 const db = createLocalTestDb()
@@ -58,4 +58,31 @@ describe('entries', () => {
       db.entry.create({ data: { userId: userA, type: 'income', date: new Date('2026-12-01'), amountCents } }),
     ).rejects.toThrow()
   })
+
+  describe('confirming', () => {
+    it('sets the real date and amount and marks the entry confirmed', async () => {
+      const entry = await createEntry(db, userA, input)
+
+      expect(await confirmEntry(db, userA, entry.id, { date: '2026-11-28', amountCents: 99_900 })).toBe(true)
+      expect((await listEntries(db, userA))[0]).toMatchObject({
+        id: entry.id,
+        status: 'confirmed',
+        date: '2026-11-28',
+        amountCents: 99_900,
+        description: 'Salário',
+      })
+    })
+
+    it("refuses to let user A confirm user B's entry, leaving it unchanged", async () => {
+      const entryOfB = await createEntry(db, userB, input)
+
+      expect(await confirmEntry(db, userA, entryOfB.id, { date: '2026-11-28', amountCents: 1 })).toBe(false)
+      expect(await listEntries(db, userB)).toEqual([entryOfB])
+    })
+
+    it('does nothing for an entry that does not exist', async () => {
+      expect(await confirmEntry(db, userA, 'missing', { date: '2026-11-28', amountCents: 1 })).toBe(false)
+    })
+  })
 })
+
