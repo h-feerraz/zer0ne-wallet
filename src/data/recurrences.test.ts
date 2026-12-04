@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalTestDb } from '../test/local-db'
-import { listEntries } from './entries'
+import { deleteEntry, listEntries } from './entries'
 import { confirmOccurrence, createRecurrence, deleteRecurrence, listRecurrences } from './recurrences'
 
 // Integration test (seam 2): runs against the disposable test database (docker compose up -d).
@@ -126,7 +126,16 @@ describe('recurrences', () => {
       await confirmOccurrence(db, userA, { recurrenceId: rule.id, occurrenceDate: '2026-12-05', date: '2026-12-05', amountCents: 150_000 })
 
       expect(await deleteRecurrence(db, userA, rule.id)).toBe(true)
-      expect(await listEntries(db, userA)).toMatchObject([{ status: 'confirmed', amountCents: 150_000, recurrenceId: null }])
+      expect(await listEntries(db, userA)).toMatchObject([{ status: 'confirmed', amountCents: 150_000, recurrenceId: null, occurrenceDate: null }])
+    })
+
+    it('refuses to delete an entry that stands in for a checked occurrence, since the occurrence would come back', async () => {
+      const rule = await createRecurrence(db, userA, rent)
+      const confirmed = await confirmOccurrence(db, userA, { recurrenceId: rule.id, occurrenceDate: '2026-12-05', date: '2026-12-05', amountCents: 150_000 })
+
+      expect(await deleteEntry(db, userA, confirmed!.id)).toBe(false)
+      expect(await listEntries(db, userA)).toEqual([confirmed])
     })
   })
 })
+

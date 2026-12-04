@@ -64,8 +64,10 @@ export async function updateEntry(
   return count > 0
 }
 
+// An entry that stands in for a checked occurrence cannot be deleted alone: the calculated
+// occurrence would come back as overdue. Delete the recurrence instead (ADR 0002).
 export async function deleteEntry(db: PrismaClient, userId: string, id: string): Promise<boolean> {
-  const { count } = await db.entry.deleteMany({ where: { id, userId } })
+  const { count } = await db.entry.deleteMany({ where: { id, userId, recurrenceId: null } })
   return count > 0
 }
 

@@ -115,7 +115,7 @@ export async function confirmEntryAction(previous: EntryFormState, form: FormDat
 
 export async function deleteEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
-  return save(previous, () => deleteEntry(db, userId, String(form.get('id') ?? '')), 'Lançamento não encontrado.')
+  return save(previous, () => deleteEntry(db, userId, String(form.get('id') ?? '')), 'Não foi possível excluir. Se faz parte de uma recorrência, exclua a recorrência.')
 }
 
 // The check on one occurrence of a recurrence. `recurrenceId` and `occurrenceDate` come from the

@@ -54,8 +54,13 @@ export async function listRecurrences(db: PrismaClient, userId: string): Promise
 // Deletes the rule and, with it, every occurrence not yet acted on. Entries already confirmed stay,
 // as plain entries: the money did move.
 export async function deleteRecurrence(db: PrismaClient, userId: string, id: string): Promise<boolean> {
-  const { count } = await db.recurrence.deleteMany({ where: { id, userId } })
-  return count > 0
+  return db.$transaction(async (tx) => {
+    if (!(await tx.recurrence.findFirst({ where: { id, userId }, select: { id: true } }))) return false
+    // The foreign key clears recurrenceId; clear the occurrence date too, so no leftover points at a deleted rule.
+    await tx.entry.updateMany({ where: { recurrenceId: id }, data: { occurrenceDate: null } })
+    await tx.recurrence.delete({ where: { id } })
+    return true
+  })
 }
 
 // The check on one occurrence: it gets an entry of its own, from the rule, with the real date
