@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLocalTestDb } from '../test/local-db'
 import { createAuth } from './auth'
 
@@ -87,3 +87,24 @@ describe('sign-up', () => {
     })
   })
 })
+
+describe('production secret', () => {
+  const options = { db, allowedEmails: [] }
+
+  // An unset secret falls back to the environment, so make that empty too.
+  beforeEach(() => vi.stubEnv('BETTER_AUTH_SECRET', ''))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each([undefined, '', 'replace-with-a-random-secret'])('refuses to start with the secret %j', (secret) => {
+    expect(() => createAuth({ ...options, secret, production: true })).toThrow(/BETTER_AUTH_SECRET/)
+  })
+
+  it('starts with a real secret in production', () => {
+    expect(() => createAuth({ ...options, secret: 'x'.repeat(40), production: true })).not.toThrow()
+  })
+
+  it('does not require a secret outside production', () => {
+    expect(() => createAuth({ ...options, production: false })).not.toThrow()
+  })
+})
+
