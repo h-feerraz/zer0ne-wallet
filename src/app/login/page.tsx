@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { authClient } from '@/auth/auth-client'
+import { authErrorMessage } from '@/auth/error-messages'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -25,7 +26,7 @@ export default function LoginPage() {
         : await authClient.signIn.email({ email, password })
     setPending(false)
     if (error) {
-      setError(error.message ?? 'Não foi possível continuar. Tente de novo.')
+      setError(authErrorMessage(error))
       return
     }
     router.push('/')

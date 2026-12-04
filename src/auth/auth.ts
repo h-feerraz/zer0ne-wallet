@@ -5,9 +5,7 @@ import { nextCookies } from 'better-auth/next-js'
 import type { PrismaClient } from '../generated/prisma/client'
 import { db as appDb } from '../lib/db'
 import { parseAllowedEmails } from './allowed-emails'
-
-export const SIGN_UP_CLOSED_MESSAGE =
-  'O cadastro não está aberto. Só e-mails autorizados podem criar uma conta.'
+import { SIGN_UP_CLOSED_CODE, SIGN_UP_CLOSED_MESSAGE } from './error-messages'
 
 export const EXAMPLE_SECRET = 'replace-with-a-random-secret'
 
@@ -47,7 +45,7 @@ export function createAuth({
           before: async (user) => {
             const email = user.email.trim().toLowerCase()
             if (!allowedEmails.includes(email)) {
-              throw new APIError('FORBIDDEN', { message: SIGN_UP_CLOSED_MESSAGE })
+              throw new APIError('FORBIDDEN', { message: SIGN_UP_CLOSED_MESSAGE, code: SIGN_UP_CLOSED_CODE })
             }
             return { data: { ...user, email } }
           },
