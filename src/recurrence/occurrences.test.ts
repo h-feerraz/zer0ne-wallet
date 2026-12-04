@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { occurrences, type RecurrenceRule } from './occurrences'
+import { MAX_PAST_OCCURRENCES, occurrences, pastOccurrenceCount, type RecurrenceRule } from './occurrences'
 
 // Seam 1: dates are 'YYYY-MM-DD'; the window is [from, to), and the end date is inclusive.
 const rule = (r: Partial<RecurrenceRule> & Pick<RecurrenceRule, 'startDate' | 'every'>): RecurrenceRule => ({
@@ -122,3 +122,29 @@ describe('occurrences', () => {
     }
   })
 })
+
+describe('pastOccurrenceCount', () => {
+  const daily = (startDate: string): RecurrenceRule => rule({ startDate, every: { count: 1, unit: 'day' } })
+  const today = '2026-12-10'
+
+  it('counts the occurrences before today, not today itself', () => {
+    expect(pastOccurrenceCount(daily('2026-12-07'), today)).toBe(3) // 7, 8 and 9
+    expect(pastOccurrenceCount(daily('2026-12-10'), today)).toBe(0)
+    expect(pastOccurrenceCount(daily('2027-01-01'), today)).toBe(0)
+  })
+
+  it('respects the end date and the interval', () => {
+    expect(pastOccurrenceCount(rule({ startDate: '2026-01-31', every: { count: 1, unit: 'month' } }), today)).toBe(11)
+    expect(pastOccurrenceCount({ ...daily('2026-12-01'), endDate: '2026-12-03' }, today)).toBe(3)
+  })
+
+  it('tells a rule that would pile up overdue entries from one that would not', () => {
+    // 400 days before today gives exactly the limit; 401 goes over.
+    expect(pastOccurrenceCount(daily('2025-11-05'), today)).toBe(400)
+    expect(MAX_PAST_OCCURRENCES).toBe(400)
+    expect(pastOccurrenceCount(daily('2025-11-04'), today)).toBeGreaterThan(MAX_PAST_OCCURRENCES)
+    expect(pastOccurrenceCount(daily('2021-12-10'), today)).toBeGreaterThan(MAX_PAST_OCCURRENCES) // five years of days
+    expect(pastOccurrenceCount(rule({ startDate: '2020-01-31', every: { count: 1, unit: 'month' } }), today)).toBeLessThanOrEqual(MAX_PAST_OCCURRENCES)
+  })
+})
+

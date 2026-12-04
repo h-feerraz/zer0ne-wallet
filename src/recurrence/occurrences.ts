@@ -36,3 +36,10 @@ export function occurrences(rule: RecurrenceRule, from: string, to: string): str
   }
   return dates
 }
+
+/** Most overdue occurrences a new rule may start with; more would flood today's list. */
+export const MAX_PAST_OCCURRENCES = 400
+
+// How many occurrences fall before `today`. Each one is overdue until it is checked, and all of
+// them count in today's balance, so a rule that starts long ago in short steps is refused.
+export const pastOccurrenceCount = (rule: RecurrenceRule, today: string) => occurrences(rule, rule.startDate, today).length
