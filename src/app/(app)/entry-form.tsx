@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { startTransition, useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,9 +8,10 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ENTRY_TYPES, ENTRY_TYPE_LABELS, type EntryType } from '@/entries/entry-types'
 import { impactMessage } from '@/recurrence/impact-message'
 import type { EntryFormState } from './actions'
+import { RepetitionFields } from './repetition-fields'
 
 /** 'daily' is a gasto do diário, offered only when registering something new. */
-export type FormEntryType = EntryType | 'daily'
+export type FormEntryType = EntryType | 'daily' | 'card'
 
 export type EntryFormDefaults = {
   id?: string
@@ -24,7 +26,7 @@ type Props = {
   action: (previous: EntryFormState, form: FormData) => Promise<EntryFormState>
   defaults: EntryFormDefaults
   /** 'all' also asks for type and description; 'check' asks only for the real date and amount. */
-  fields?: 'all' | 'check'
+  fields?: 'all' | 'check' | 'purchase'
   /** Extra values sent with the form, such as the occurrence being checked. */
   hidden?: Record<string, string>
   /** Shows "repeat every N ..." with an optional end date (creating only). */
@@ -33,6 +35,10 @@ type Props = {
   withScope?: boolean
   /** Offers "Gasto do diário" as the first type (creating only). */
   withDaily?: boolean
+  cards?: readonly { id: string; name: string }[]
+  latestDate?: string
+  dateLabel?: string
+  amountLabel?: string
   submitLabel: string
   onSaved: () => void
 }
@@ -44,12 +50,13 @@ const SCOPES = [
 ] as const
 
 // Lives inside a dialog, so closing the dialog discards its state, error included.
-export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, withScope = false, withDaily = false, submitLabel, onSaved }: Props) {
+export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, withScope = false, withDaily = false, cards, latestDate, dateLabel = 'Data', amountLabel = 'Valor', submitLabel, onSaved }: Props) {
   const [type, setType] = useState<FormEntryType>(defaults.type)
   const [scope, setScope] = useState('this')
   const types: { value: FormEntryType; label: string }[] = [
     ...(withDaily ? [{ value: 'daily' as const, label: 'Gasto do diário' }] : []),
     ...ENTRY_TYPES.map((value) => ({ value, label: ENTRY_TYPE_LABELS[value] })),
+    ...(cards ? [{ value: 'card' as const, label: 'Compra no cartão' }] : []),
   ]
   const [state, formAction, pending] = useActionState(
     async (previous: EntryFormState, form: FormData) => {
@@ -106,31 +113,38 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
           <Input type='date' defaultValue={defaults.date} disabled aria-label='Data' />
         </>
       ) : (
-        <Input name='date' type='date' defaultValue={defaults.date} max={withDaily && type === 'daily' ? defaults.date : undefined} required aria-label='Data' />
+        <Input name='date' type='date' defaultValue={defaults.date} max={type === 'daily' ? defaults.date : latestDate} required aria-label={dateLabel} />
       )}
-      <Input name='amount' inputMode='decimal' defaultValue={defaults.amount} placeholder='Valor (R$)' required aria-label='Valor' />
-      {fields === 'all' && (
+      {fields === 'check' ? (
+        <label className='flex flex-col gap-1 text-sm'>
+          {amountLabel}
+          <Input name='amount' inputMode='decimal' defaultValue={defaults.amount} required />
+        </label>
+      ) : (
+        <Input name='amount' inputMode='decimal' defaultValue={defaults.amount} placeholder='Valor (R$)' required aria-label={amountLabel} />
+      )}
+      {type === 'card' && (
+        cards?.length ? (
+          <div className='grid grid-cols-[minmax(0,1fr)_6rem] gap-3'>
+            <label className='flex min-w-0 flex-col gap-1 text-sm'>
+              Cartão
+              <NativeSelect name='cardId' required className='w-full'>
+                {cards.map(({ id, name }) => <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>)}
+              </NativeSelect>
+            </label>
+            <label className='flex flex-col gap-1 text-sm'>
+              Parcelas
+              <Input name='installments' type='number' min={1} max={120} defaultValue={1} required />
+            </label>
+          </div>
+        ) : (
+          <p className='text-sm'>Para registrar a compra, <Link href='/cards' className='underline'>cadastre um cartão</Link>.</p>
+        )
+      )}
+      {fields !== 'check' && (
         <Input name='description' defaultValue={defaults.description} placeholder='Descrição' aria-label='Descrição' />
       )}
-      {withRecurrence && type !== 'daily' && (
-        <fieldset className='flex flex-col gap-2 text-sm'>
-          <legend className='mb-1 text-zinc-500'>Repetir (deixe em branco para não repetir)</legend>
-          <div className='flex items-center gap-2'>
-            <span>A cada</span>
-            <Input name='every' inputMode='numeric' placeholder='—' className='w-16' aria-label='Repetir a cada' />
-            <NativeSelect name='unit' defaultValue='month' aria-label='Unidade da repetição'>
-              <NativeSelectOption value='day'>dias</NativeSelectOption>
-              <NativeSelectOption value='week'>semanas</NativeSelectOption>
-              <NativeSelectOption value='month'>meses</NativeSelectOption>
-              <NativeSelectOption value='year'>anos</NativeSelectOption>
-            </NativeSelect>
-          </div>
-          <label className='flex items-center gap-2'>
-            <span className='shrink-0'>Até</span>
-            <Input name='endDate' type='date' aria-label='Data final (opcional)' />
-          </label>
-        </fieldset>
-      )}
+      {withRecurrence && type !== 'daily' && <RepetitionFields />}
       {/* The warning is about "all": choosing another scope hides it, and the server asks again if needed. */}
       {state.warning && scope === 'all' && (
         <div role='alert' className='rounded-md border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900'>
@@ -145,7 +159,7 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
           {state.error}
         </p>
       )}
-      <Button type='submit' disabled={pending}>
+      <Button type='submit' disabled={pending || (type === 'card' && !cards?.length)}>
         {state.warning && scope === 'all' ? 'Confirmar e alterar todos' : submitLabel}
       </Button>
     </form>

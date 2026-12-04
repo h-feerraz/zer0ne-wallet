@@ -2,13 +2,16 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/auth/require-user'
+import { editCardOccurrence, skipCardOccurrence } from '@/data/card-recurrence'
+import { confirmStatement, createCardPurchase, undoStatementCheck } from '@/data/cards'
 import { createDailyExpense, deleteDailyExpense } from '@/data/daily-expenses'
-import { confirmEntry, createEntry, deleteEntry, updateEntry } from '@/data/entries'
+import { confirmEntry, createEntry, deleteEntry, undoEntryCheck, updateEntry } from '@/data/entries'
 import { editAll, editFollowing, editOnlyThis, previewEditAll, skipOccurrence } from '@/data/recurrence-scopes'
 import { confirmOccurrence, createRecurrence, deleteRecurrence } from '@/data/recurrences'
 import { ENTRY_TYPES, type EntryType } from '@/entries/entry-types'
 import { db } from '@/lib/db'
 import { isValidEntryDate, parseReais, todayInSaoPaulo } from '@/lib/money'
+import { readRepeat } from '@/recurrence/repetition-form'
 import { MAX_PAST_OCCURRENCES, pastOccurrenceCount, type RecurrenceUnit } from '@/recurrence/occurrences'
 
 // `saved` counts successful saves, so a form can tell a new success from an old one.
@@ -53,22 +56,6 @@ async function save(previous: EntryFormState, run: () => Promise<boolean>, notFo
   return { saved: (previous.saved ?? 0) + 1 }
 }
 
-const UNITS: readonly RecurrenceUnit[] = ['day', 'week', 'month', 'year']
-
-// The "repeat every N ..." part of the form. An empty interval means the entry does not repeat.
-function readRepeat(form: FormData, startDate: string): Failure | { every: { count: number; unit: RecurrenceUnit }; endDate: string | null } | null {
-  const text = String(form.get('every') ?? '').trim()
-  if (text === '') return null
-  const count = Number(text)
-  const unit = UNITS.find((u) => u === form.get('unit'))
-  if (!/^\d+$/.test(text) || count < 1 || count > 999 || !unit) return { error: 'Informe o intervalo da repetição, de 1 a 999.' }
-  const endDate = String(form.get('endDate') ?? '')
-  if (endDate === '') return { every: { count, unit }, endDate: null }
-  if (!isValidEntryDate(endDate)) return { error: 'Informe uma data final válida.' }
-  if (endDate < startDate) return { error: 'A data final não pode ser antes da primeira data.' }
-  return { every: { count, unit }, endDate }
-}
-
 // A rule that starts long ago would put hundreds of overdue entries on today; refuse it.
 function tooManyOverdue(startDate: string, repeat: { every: { count: number; unit: RecurrenceUnit }; endDate: string | null }) {
   const overdue = pastOccurrenceCount({ startDate, ...repeat }, todayInSaoPaulo())
@@ -90,8 +77,30 @@ async function createDailyExpenseFromForm(previous: EntryFormState, form: FormDa
   }, SAVE_ERROR)
 }
 
+async function createCardPurchaseFromForm(previous: EntryFormState, form: FormData, userId: string): Promise<EntryFormState> {
+  const dateAndAmount = readDateAndAmount(form)
+  if ('error' in dateAndAmount) return { ...previous, error: dateAndAmount.error }
+  const cardId = String(form.get('cardId') ?? '')
+  const count = String(form.get('installments') ?? '')
+  const installments = Number(count)
+  if (!/^\d+$/.test(count) || installments < 1 || installments > 120) {
+    return { ...previous, error: 'Informe o número de parcelas, de 1 a 120.' }
+  }
+  if (installments > dateAndAmount.amountCents) return { ...previous, error: 'Cada parcela precisa ter pelo menos R$ 0,01.' }
+  const repeat = readRepeat(form, dateAndAmount.date)
+  if (repeat && 'error' in repeat) return { ...previous, error: repeat.error }
+  const tooMany = repeat && tooManyOverdue(dateAndAmount.date, repeat)
+  if (tooMany) return { ...previous, error: tooMany }
+  const description = String(form.get('description') ?? '').trim()
+  return save(previous,
+    () => createCardPurchase(db, userId, cardId, { ...dateAndAmount, description, installments }, repeat ?? undefined),
+    'Selecione um cartão cadastrado.',
+  )
+}
+
 export async function createEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
+  if (form.get('type') === 'card') return createCardPurchaseFromForm(previous, form, userId)
   if (form.get('type') === 'daily') return createDailyExpenseFromForm(previous, form, userId)
   const fields = readEntryFields(form)
   if ('error' in fields) return { ...previous, error: fields.error }
@@ -141,12 +150,14 @@ export async function confirmOccurrenceAction(previous: EntryFormState, form: Fo
   const userId = await requireUser()
   const actual = readDateAndAmount(form)
   if ('error' in actual) return { ...previous, error: actual.error }
+  const occurrenceDate = String(form.get('occurrenceDate') ?? '')
+  if (!isValidEntryDate(occurrenceDate)) return { ...previous, error: 'Informe uma data válida.' }
   return save(
     previous,
     async () =>
       (await confirmOccurrence(db, userId, {
         recurrenceId: String(form.get('recurrenceId') ?? ''),
-        occurrenceDate: String(form.get('occurrenceDate') ?? ''),
+        occurrenceDate,
         date: actual.date,
         amountCents: actual.amountCents,
       })) !== null,
@@ -173,6 +184,7 @@ export async function editRecurrenceAction(previous: EntryFormState, form: FormD
   const occurrenceDate = String(form.get('occurrenceDate') ?? '')
   const scope = form.get('scope')
   const missing = 'Lançamento não encontrado.'
+  if (!isValidEntryDate(occurrenceDate)) return { saved: previous.saved, error: missing }
 
   if (scope === 'this') {
     return save({ saved: previous.saved }, async () => (await editOnlyThis(db, userId, { recurrenceId, occurrenceDate, ...changes, date })) !== null, missing)
@@ -193,9 +205,11 @@ export async function editRecurrenceAction(previous: EntryFormState, form: FormD
 // Delete only this occurrence of a recurrence.
 export async function skipOccurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
+  const occurrenceDate = String(form.get('occurrenceDate') ?? '')
+  if (!isValidEntryDate(occurrenceDate)) return { ...previous, error: 'Informe uma data válida.' }
   return save(
     previous,
-    () => skipOccurrence(db, userId, { recurrenceId: String(form.get('recurrenceId') ?? ''), occurrenceDate: String(form.get('occurrenceDate') ?? '') }),
+    () => skipOccurrence(db, userId, { recurrenceId: String(form.get('recurrenceId') ?? ''), occurrenceDate }),
     'Não foi possível excluir só esta ocorrência.',
   )
 }
@@ -203,4 +217,58 @@ export async function skipOccurrenceAction(previous: EntryFormState, form: FormD
 export async function deleteDailyExpenseAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
   return save(previous, () => deleteDailyExpense(db, userId, String(form.get('id') ?? '')), 'Gasto não encontrado.')
+}
+
+export async function undoEntryCheckAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  return save(previous, () => undoEntryCheck(db, userId, String(form.get('id') ?? '')), 'Lançamento confirmado não encontrado.')
+}
+
+export async function confirmStatementAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  const actual = readDateAndAmount(form)
+  if ('error' in actual) return { ...previous, error: actual.error }
+  if (actual.date > todayInSaoPaulo()) return { ...previous, error: 'A data do pagamento não pode ser futura.' }
+  const cardId = String(form.get('cardId') ?? '')
+  const dueDate = String(form.get('dueDate') ?? '')
+  if (!isValidEntryDate(dueDate)) return { ...previous, error: 'Informe um vencimento válido.' }
+  return save(previous, () => confirmStatement(db, userId, cardId, dueDate, actual), 'Fatura prevista não encontrada.')
+}
+
+export async function undoStatementCheckAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  const cardId = String(form.get('cardId') ?? '')
+  const dueDate = String(form.get('dueDate') ?? '')
+  if (!isValidEntryDate(dueDate)) return { ...previous, error: 'Informe um vencimento válido.' }
+  return save(previous, () => undoStatementCheck(db, userId, cardId, dueDate), 'Fatura confirmada não encontrada.')
+}
+
+export async function editCardOccurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  const fields = readDateAndAmount(form)
+  if ('error' in fields) return { ...previous, error: fields.error }
+  const recurrenceId = String(form.get('recurrenceId') ?? '')
+  const occurrenceDate = String(form.get('occurrenceDate') ?? '')
+  const scope = form.get('scope')
+  if (!isValidEntryDate(occurrenceDate) || (scope !== 'this' && scope !== 'following' && scope !== 'all')) {
+    return { ...previous, error: 'Escolha a ocorrência e o que alterar.' }
+  }
+  const description = String(form.get('description') ?? '').trim()
+  const result = await save(previous,
+    () => editCardOccurrence(db, userId, scope, { recurrenceId, occurrenceDate, ...fields, description }),
+    'Não foi possível alterar. Confira se a compra tem parcela paga ou se o novo valor cobre todas as parcelas.',
+  )
+  if (result.saved !== previous.saved) revalidatePath('/recurrences')
+  return result
+}
+
+export async function skipCardOccurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  const recurrenceId = String(form.get('recurrenceId') ?? '')
+  const occurrenceDate = String(form.get('occurrenceDate') ?? '')
+  if (!isValidEntryDate(occurrenceDate)) return { ...previous, error: 'Informe uma data válida.' }
+  const result = await save(previous, () => skipCardOccurrence(db, userId, { recurrenceId, occurrenceDate }),
+    'Não foi possível excluir esta ocorrência. Compras com parcelas pagas são mantidas.')
+  if (result.saved !== previous.saved) revalidatePath('/recurrences')
+  return result
 }
