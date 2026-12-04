@@ -22,12 +22,12 @@ Os testes (`pnpm test`) incluem testes de integração que apagam dados. Eles us
 
 ## Deploy
 
-Cada push na `main` publica na Vercel. O build roda `pnpm vercel-build`, que aplica as migrações pendentes antes do `next build`.
+Cada push na `main` publica na Vercel. O build roda `pnpm vercel-build` (`scripts/vercel-build.mjs`), que aplica as migrações pendentes **só em Production** e depois roda o `next build`. Builds de Preview nunca migram o banco.
 
-O banco de produção é PostgreSQL no Supabase (São Paulo). Na Vercel, defina as variáveis **só no ambiente Production**, para que builds de Preview não migrem o banco real:
+O banco de produção é PostgreSQL no Supabase (São Paulo), ligado à Vercel pela integração Supabase for Vercel, que sincroniza as URLs do banco no projeto:
 
-- `DATABASE_URL`: transaction pooler do Supabase (`*.pooler.supabase.com`, porta 6543), usada pelo app.
-- `DIRECT_URL`: session pooler do Supabase (`*.pooler.supabase.com`, porta 5432), usada pelas migrações. Não use o host direto `db.<ref>.supabase.co`, que só tem IPv6.
+- `POSTGRES_URL`: transaction pooler (porta 6543), usada pelo app. `DATABASE_URL`, se definida, tem prioridade.
+- `POSTGRES_URL_NON_POOLING`: conexão de sessão (porta 5432), usada pelas migrações. `DIRECT_URL`, se definida, tem prioridade. Na Vercel nunca se usa a URL do pooler de transação para migrar.
 - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` e `ALLOWED_EMAILS`: login e cadastro restrito (veja `.env.example`). `BETTER_AUTH_SECRET` é obrigatório em produção: o app não inicia sem um segredo real.
 
 **Passo obrigatório após o primeiro deploy:** crie a sua própria conta logo em seguida, antes de divulgar a URL. O cadastro não verifica o e-mail, então, até a conta existir, qualquer pessoa que souber um e-mail da lista de permitidos pode se cadastrar com ele.
