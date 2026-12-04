@@ -2,11 +2,12 @@ import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
 import { listEntries } from '@/data/entries'
-import { ENTRY_TYPE_LABELS } from '@/entries/entry-types'
 import { db } from '@/lib/db'
 import { formatCents, todayInSaoPaulo } from '@/lib/money'
+import { projectBalances } from '@/projection/projected-balance'
 import { todaysBalance } from '@/projection/todays-balance'
 import { NewEntryButton } from './new-entry-button'
+import { ProjectedList } from './projected-list'
 
 async function Entries({ today }: { today: string }) {
   const entries = await listEntries(db, await requireUser())
@@ -23,27 +24,12 @@ async function Entries({ today }: { today: string }) {
           {formatCents(balance)}
         </p>
       </section>
-      <ul className='mx-auto flex w-full max-w-md flex-col divide-y px-6 pb-24'>
-        {entries.length === 0 && (
-          <li className='py-4 text-center text-sm text-zinc-500'>
-            Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
-          </li>
-        )}
-        {entries.map((entry) => (
-          <li key={entry.id} className='flex items-center justify-between gap-4 py-3 text-sm'>
-            <div className='flex flex-col'>
-              <span>{entry.description || ENTRY_TYPE_LABELS[entry.type]}</span>
-              <span className='text-xs text-zinc-500'>
-                {ENTRY_TYPE_LABELS[entry.type]} · {entry.date.split('-').reverse().join('/')}
-                {entry.date > today && ' · futuro'}
-              </span>
-            </div>
-            <span className={entry.type === 'income' ? 'text-green-700' : ''}>
-              {entry.type === 'income' ? '+' : '−'} {formatCents(entry.amountCents)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {entries.length === 0 && (
+        <p className='px-6 pb-4 text-center text-sm text-zinc-500'>
+          Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
+        </p>
+      )}
+      <ProjectedList days={projectBalances(entries, today)} />
       <NewEntryButton today={today} />
     </>
   )
