@@ -1,7 +1,6 @@
 import { Suspense } from 'react'
-import { headers } from 'next/headers'
 import { connection } from 'next/server'
-import { auth } from '@/auth/auth'
+import { requireUser } from '@/auth/require-user'
 import { listEntries } from '@/data/entries'
 import { db } from '@/lib/db'
 import { formatCents, todayInSaoPaulo } from '@/lib/money'
@@ -11,8 +10,7 @@ import { NewEntryButton } from './new-entry-button'
 const TYPE_LABEL = { income: 'Entrada', expense: 'Saída', saving: 'Economia' } as const
 
 async function Entries({ today }: { today: string }) {
-  const session = await auth.api.getSession({ headers: await headers() })
-  const entries = session ? await listEntries(db, session.user.id) : []
+  const entries = await listEntries(db, await requireUser())
   const balance = todaysBalance(entries, today)
 
   return (

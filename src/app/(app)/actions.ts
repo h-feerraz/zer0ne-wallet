@@ -1,8 +1,7 @@
 'use server'
 
-import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { auth } from '@/auth/auth'
+import { requireUser } from '@/auth/require-user'
 import { createEntry } from '@/data/entries'
 import { db } from '@/lib/db'
 import { parseReaisToCents } from '@/lib/money'
@@ -15,8 +14,7 @@ export async function createEntryAction(
   previous: CreateEntryState,
   form: FormData,
 ): Promise<CreateEntryState> {
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session) return { ...previous, error: 'Sua sessão expirou. Entre de novo.' }
+  const userId = await requireUser()
 
   const type = TYPES.find((t) => t === form.get('type'))
   const date = String(form.get('date') ?? '')
@@ -29,7 +27,7 @@ export async function createEntryAction(
   }
   if (amountCents === null) return { ...previous, error: 'Informe um valor maior que zero, como 1.234,56.' }
 
-  await createEntry(db, session.user.id, { type, date, amountCents, description })
+  await createEntry(db, userId, { type, date, amountCents, description })
   revalidatePath('/')
   return { saved: (previous.saved ?? 0) + 1 }
 }
