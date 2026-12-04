@@ -3,12 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/auth/require-user'
 import { createEntry } from '@/data/entries'
+import { ENTRY_TYPES } from '@/entries/entry-types'
 import { db } from '@/lib/db'
-import { parseReaisToCents } from '@/lib/money'
+import { isValidEntryDate, parseReais } from '@/lib/money'
 
 export type CreateEntryState = { error?: string; saved?: number }
-
-const TYPES = ['income', 'expense', 'saving'] as const
 
 export async function createEntryAction(
   previous: CreateEntryState,
@@ -16,18 +15,26 @@ export async function createEntryAction(
 ): Promise<CreateEntryState> {
   const userId = await requireUser()
 
-  const type = TYPES.find((t) => t === form.get('type'))
+  const type = ENTRY_TYPES.find((t) => t === form.get('type'))
   const date = String(form.get('date') ?? '')
-  const amountCents = parseReaisToCents(String(form.get('amount') ?? ''))
+  const amount = parseReais(String(form.get('amount') ?? ''))
   const description = String(form.get('description') ?? '').trim()
 
   if (!type) return { ...previous, error: 'Escolha o tipo do lançamento.' }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
-    return { ...previous, error: 'Informe uma data válida.' }
+  if (!isValidEntryDate(date)) return { ...previous, error: 'Informe uma data válida.' }
+  if ('error' in amount) {
+    return {
+      ...previous,
+      error: amount.error === 'too-high' ? 'Valor muito alto.' : 'Informe um valor maior que zero, como 1.234,56.',
+    }
   }
-  if (amountCents === null) return { ...previous, error: 'Informe um valor maior que zero, como 1.234,56.' }
 
-  await createEntry(db, userId, { type, date, amountCents, description })
+  try {
+    await createEntry(db, userId, { type, date, amountCents: amount.cents, description })
+  } catch (error) {
+    console.error('Could not save the entry', error)
+    return { ...previous, error: 'Não foi possível salvar. Tente de novo.' }
+  }
   revalidatePath('/')
   return { saved: (previous.saved ?? 0) + 1 }
 }
