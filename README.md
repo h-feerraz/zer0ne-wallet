@@ -26,6 +26,7 @@ O banco de produção é PostgreSQL no Supabase (São Paulo). Na Vercel, defina 
 
 - `DATABASE_URL`: transaction pooler do Supabase (`*.pooler.supabase.com`, porta 6543), usada pelo app.
 - `DIRECT_URL`: session pooler do Supabase (`*.pooler.supabase.com`, porta 5432), usada pelas migrações. Não use o host direto `db.<ref>.supabase.co`, que só tem IPv6.
+- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` e `ALLOWED_EMAILS`: login e cadastro restrito (veja `.env.example`).
 
 ## Stack
 
