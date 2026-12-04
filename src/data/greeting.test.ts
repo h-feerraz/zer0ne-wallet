@@ -5,7 +5,8 @@ import { readGreeting } from './greeting'
 
 // Integration test: runs against the disposable test database (docker compose up -d).
 // It deletes data, so it refuses any database that is not on this machine.
-const url = process.env.DATABASE_URL ?? ''
+const url = process.env.DATABASE_URL
+if (!url) throw new Error('DATABASE_URL is not set: copy .env.example to .env.')
 if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) {
   throw new Error('Integration tests run only against a local test database.')
 }
