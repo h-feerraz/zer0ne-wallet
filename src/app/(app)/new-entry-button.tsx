@@ -26,6 +26,7 @@ export function NewEntryButton({ today }: { today: string }) {
         <EntryForm
           action={createEntryAction}
           defaults={{ type: 'income', date: today, amount: '', description: '' }}
+          withRecurrence
           submitLabel='Registrar'
           onSaved={() => setOpen(false)}
         />
