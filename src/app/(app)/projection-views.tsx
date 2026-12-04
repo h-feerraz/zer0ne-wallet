@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { formatCents, todayInSaoPaulo } from '@/lib/money'
+import { formatCents } from '@/lib/money'
 import type { BalanceColor } from '@/projection/balance-color'
 import { addDays, addMonths, daysBetween, parseDay } from '@/projection/calendar'
 import { BalanceAmount } from './balance-amount'
@@ -101,34 +101,39 @@ export function ProjectionViews({ days, today, history }: {
   history: React.ReactNode
 }) {
   const router = useRouter()
-  const attemptedDay = useRef('')
+  const lastRefresh = useRef(0)
   useEffect(() => {
-    const checkDay = () => {
-      const deviceDay = todayInSaoPaulo()
-      if (deviceDay === today) return
-      const attempt = `${today}:${deviceDay}`
-      if (attemptedDay.current === attempt) return
-      attemptedDay.current = attempt
-      // Keep the limit through a component remount if the device clock disagrees with the server.
+    let cancelled = false
+    let checking = false
+    const checkDay = async () => {
+      if (checking || document.visibilityState !== 'visible') return
+      checking = true
       try {
-        if (sessionStorage.getItem('projection-day-refresh') === attempt) return
-        sessionStorage.setItem('projection-day-refresh', attempt)
+        const response = await fetch('/api/today', { cache: 'no-store' })
+        if (!response.ok) return
+        const result: { today?: string } = await response.json()
+        if (!cancelled && result.today && result.today !== today && Date.now() - lastRefresh.current >= 60_000) {
+          lastRefresh.current = Date.now()
+          router.refresh()
+        }
       } catch {
-        // The in-memory limit still applies when storage is unavailable.
+        // A later check retries when the network is available.
+      } finally {
+        checking = false
       }
-      router.refresh()
     }
-    checkDay()
-    const interval = window.setInterval(checkDay, 10_000)
+    void checkDay()
+    const interval = window.setInterval(() => void checkDay(), 60_000)
     const resume = () => {
-      if (document.visibilityState === 'visible') checkDay()
+      if (document.visibilityState === 'visible') void checkDay()
     }
     document.addEventListener('visibilitychange', resume)
-    window.addEventListener('focus', checkDay)
+    window.addEventListener('focus', resume)
     return () => {
+      cancelled = true
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', resume)
-      window.removeEventListener('focus', checkDay)
+      window.removeEventListener('focus', resume)
     }
   }, [router, today])
   const search = useSearchParams()
