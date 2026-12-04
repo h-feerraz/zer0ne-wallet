@@ -42,7 +42,7 @@ function CadenceForm({ rule, onSaved }: { rule: Pick<RecurrenceRule, 'every' | '
     }}>
       <input type='hidden' name='recurrenceId' value={rule.id} />
       <RepetitionFields rule={rule} />
-      {state.error && <p role='alert' className='text-sm text-red-600'>{state.error}</p>}
+      {state.error && <p role='alert' className='text-sm text-red-600 dark:text-red-400'>{state.error}</p>}
       <Button type='submit' disabled={pending}>Salvar repetição</Button>
     </form>
   )

@@ -155,7 +155,7 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
         </div>
       )}
       {state.error && (
-        <p role='alert' className='text-sm text-red-600'>
+        <p role='alert' className='text-sm text-red-600 dark:text-red-400'>
           {state.error}
         </p>
       )}

@@ -37,7 +37,7 @@ function CardForm({ card, onSaved }: { card?: ActiveCard; onSaved: () => void })
           <Input name='dueDay' type='number' min={1} max={31} defaultValue={card?.dueDay} required />
         </label>
       </div>
-      {state.error && <p role='alert' className='text-sm text-red-600'>{state.error}</p>}
+      {state.error && <p role='alert' className='text-sm text-red-600 dark:text-red-400'>{state.error}</p>}
       <Button type='submit' disabled={pending}>Salvar cartão</Button>
     </form>
   )

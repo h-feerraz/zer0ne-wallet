@@ -21,8 +21,8 @@ const asDate = (date: string) => new Date(`${date}T00:00:00Z`)
 const STATUS_LABEL: Record<DisplayStatus, string> = { planned: 'Previsto', confirmed: 'Confirmado', overdue: 'Atrasado' }
 const STATUS_STYLE: Record<DisplayStatus, string> = {
   planned: 'text-muted-foreground',
-  confirmed: 'text-green-700',
-  overdue: 'font-medium text-red-600',
+  confirmed: 'text-green-700 dark:text-green-400',
+  overdue: 'font-medium text-red-600 dark:text-red-400',
 }
 
 function EntryRows({ entries, today, showDate = false }: { entries: WalletEntry[]; today: string; showDate?: boolean }) {
@@ -41,7 +41,7 @@ function EntryRows({ entries, today, showDate = false }: { entries: WalletEntry[
                 {entry.recurrenceId !== null && ' · Recorrente'} · <span className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</span>
               </span>
             </span>
-            <span className={entry.type === 'income' ? 'ml-auto text-green-700' : 'ml-auto'}>
+            <span className={entry.type === 'income' ? 'ml-auto text-green-700 dark:text-green-400' : 'ml-auto'}>
               {entry.type === 'income' ? '+' : '−'} {formatCents(entry.amountCents)}
             </span>
             <EntryActions entry={entry} />
@@ -101,7 +101,7 @@ function Day({ day, isToday, today }: { day: WalletDay; isToday: boolean; today:
             <span className='text-xs text-muted-foreground'>
               {count === 0 ? 'Sem lançamentos' : count === 1 ? '1 lançamento' : `${count} lançamentos`}
               {overdue > 0 && (
-                <span className='text-red-600'> · {overdue === 1 ? '1 atrasado' : `${overdue} atrasados`}</span>
+                <span className='text-red-600 dark:text-red-400'> · {overdue === 1 ? '1 atrasado' : `${overdue} atrasados`}</span>
               )}
             </span>
           </span>

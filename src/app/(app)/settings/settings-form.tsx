@@ -38,7 +38,7 @@ function Field({
         aria-invalid={error ? true : undefined}
       />
       {error && (
-        <p id={`${name}-error`} role='alert' className='text-sm text-red-600'>
+        <p id={`${name}-error`} role='alert' className='text-sm text-red-600 dark:text-red-400'>
           {error}
         </p>
       )}
