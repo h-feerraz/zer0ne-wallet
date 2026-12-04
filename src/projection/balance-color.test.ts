@@ -29,10 +29,18 @@ describe('balanceColor', () => {
 
 describe('attentionThreshold', () => {
   it('uses the threshold the person set', () => {
-    expect(attentionThreshold({ attentionThresholdCents: 50_000 })).toBe(50_000)
+    expect(attentionThreshold({ attentionThresholdCents: 50_000, plannedDailySpendingCents: 5_000 })).toBe(50_000)
   })
 
-  it('defaults to zero while there is no planned daily spending (#11)', () => {
-    expect(attentionThreshold({ attentionThresholdCents: null })).toBe(0)
+  it('keeps a threshold of zero the person set', () => {
+    expect(attentionThreshold({ attentionThresholdCents: 0, plannedDailySpendingCents: 5_000 })).toBe(0)
+  })
+
+  it('defaults to 7 times the planned daily spending', () => {
+    expect(attentionThreshold({ attentionThresholdCents: null, plannedDailySpendingCents: 5_000 })).toBe(35_000)
+  })
+
+  it('defaults to zero while there is no planned daily spending', () => {
+    expect(attentionThreshold({ attentionThresholdCents: null, plannedDailySpendingCents: null })).toBe(0)
   })
 })

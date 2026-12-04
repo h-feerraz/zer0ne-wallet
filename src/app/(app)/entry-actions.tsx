@@ -20,7 +20,7 @@ import { EntryForm } from './entry-form'
 
 type Mode = 'check' | 'edit' | 'delete'
 
-function DeleteForm({
+export function DeleteForm({
   action: deleteAction,
   hidden,
   onSaved,

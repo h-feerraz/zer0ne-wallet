@@ -3,9 +3,11 @@ import { ENTRY_TYPE_LABELS } from '@/entries/entry-types'
 import { formatCents } from '@/lib/money'
 import { entryStatus, type DisplayStatus } from '@/entries/entry-status'
 import { EntryActions } from './entry-actions'
+import type { DailyExpense } from '@/data/daily-expenses'
 import type { Entry } from '@/data/entries'
 import type { ProjectedDay } from '@/projection/projected-balance'
 import { BalanceAmount } from './balance-amount'
+import { DailyExpenseActions } from './daily-expense-actions'
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
@@ -44,11 +46,41 @@ function EntryRows({ entries, today, showDate = false }: { entries: Entry[]; tod
   )
 }
 
+// Diário of the day: what was spent, one row per expense, or the planned value while nothing was spent.
+function DailyRows({ daily }: { daily: ProjectedDay<Entry, DailyExpense>['daily'] }) {
+  if (daily.source === 'planned') {
+    if (daily.cents === 0) return null
+    return (
+      <p data-testid='daily' data-source='planned' className='mb-3 flex justify-between px-3 text-sm text-zinc-500'>
+        <span>Diário previsto</span>
+        <span>− {formatCents(daily.cents)}</span>
+      </p>
+    )
+  }
+  return (
+    <div data-testid='daily' data-source='spent' className='mb-3 flex flex-col gap-1'>
+      <p className='flex justify-between px-3 text-sm font-medium'>
+        <span>Gastos do diário</span>
+        <span>− {formatCents(daily.cents)}</span>
+      </p>
+      <ul className='flex flex-col gap-2 rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900'>
+        {daily.expenses.map((expense) => (
+          <li key={expense.id} data-testid='daily-expense' className='flex items-center justify-between gap-2 text-sm'>
+            <span className='truncate'>{expense.description || 'Gasto do diário'}</span>
+            <span className='ml-auto'>− {formatCents(expense.amountCents)}</span>
+            <DailyExpenseActions expense={expense} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function Chevron() {
   return <ChevronDown aria-hidden className='size-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180' />
 }
 
-function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boolean; today: string }) {
+function Day({ day, isToday, today }: { day: ProjectedDay<Entry, DailyExpense>; isToday: boolean; today: string }) {
   const count = day.entries.length
   const overdue = day.entries.filter((entry) => entryStatus(entry, today) === 'overdue').length
   return (
@@ -73,13 +105,14 @@ function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boole
           </span>
         </summary>
         {count > 0 && <EntryRows entries={day.entries} today={today} />}
+        <DailyRows daily={day.daily} />
       </details>
     </li>
   )
 }
 
 // Visualização Lista: one row per day, grouped by month. Tapping a day opens its entries.
-export function ProjectedList({ days, today }: { days: ProjectedDay<Entry>[]; today: string }) {
+export function ProjectedList({ days, today }: { days: ProjectedDay<Entry, DailyExpense>[]; today: string }) {
   const months = Map.groupBy(days, (day) => day.date.slice(0, 7))
   return (
     <div className='mx-auto flex w-full max-w-md flex-col gap-4 px-6 pb-24'>

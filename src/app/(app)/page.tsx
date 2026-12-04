@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
+import { listDailyExpenses } from '@/data/daily-expenses'
 import { listEntries, type Entry } from '@/data/entries'
 import { listRecurrences } from '@/data/recurrences'
 import { getSettings } from '@/data/settings'
@@ -15,10 +16,11 @@ import { PastEntries, ProjectedList } from './projected-list'
 
 async function Entries({ today }: { today: string }) {
   const userId = await requireUser()
-  const [saved, rules, settings] = await Promise.all([
+  const [saved, rules, settings, dailyExpenses] = await Promise.all([
     listEntries(db, userId),
     listRecurrences(db, userId),
     getSettings(db, userId),
+    listDailyExpenses(db, userId),
   ])
   // Occurrences are calculated here (ADR 0002) and projected like any other entry, so the balance
   // at the top and the List come from one calculation.
@@ -30,7 +32,10 @@ async function Entries({ today }: { today: string }) {
       projectionEnd(today),
     ),
   ]
-  const days = projectBalances(entries, today, attentionThreshold(settings))
+  const days = projectBalances(entries, today, {
+    attentionThresholdCents: attentionThreshold(settings),
+    daily: { plannedDailyCents: settings.plannedDailySpendingCents ?? 0, expenses: dailyExpenses },
+  })
 
   return (
     <>
@@ -40,7 +45,7 @@ async function Entries({ today }: { today: string }) {
           <BalanceAmount cents={days[0].balance} color={days[0].color} />
         </p>
       </section>
-      {entries.length === 0 && (
+      {entries.length === 0 && dailyExpenses.length === 0 && (
         <p className='px-6 pb-4 text-center text-sm text-zinc-500'>
           Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
         </p>

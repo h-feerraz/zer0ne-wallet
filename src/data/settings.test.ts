@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalTestDb } from '../test/local-db'
-import { getSettings, saveAttentionThreshold } from './settings'
+import { getSettings, saveSettings } from './settings'
 
 // Integration test (seam 2): runs against the disposable test database.
 const db = createLocalTestDb()
@@ -21,23 +21,29 @@ afterAll(async () => {
 })
 
 describe('settings', () => {
-  it('has no attention threshold until the person sets one', async () => {
-    expect(await getSettings(db, userA)).toEqual({ attentionThresholdCents: null })
+  const unset = { attentionThresholdCents: null, plannedDailySpendingCents: null }
+
+  it('has no attention threshold and no planned daily spending until the person sets them', async () => {
+    expect(await getSettings(db, userA)).toEqual(unset)
   })
 
-  it('saves and clears the attention threshold', async () => {
-    await saveAttentionThreshold(db, userA, 50_000)
-    expect(await getSettings(db, userA)).toEqual({ attentionThresholdCents: 50_000 })
+  it('saves and clears both values', async () => {
+    await saveSettings(db, userA, { attentionThresholdCents: 50_000, plannedDailySpendingCents: 5_000 })
+    expect(await getSettings(db, userA)).toEqual({ attentionThresholdCents: 50_000, plannedDailySpendingCents: 5_000 })
 
-    await saveAttentionThreshold(db, userA, null)
-    expect(await getSettings(db, userA)).toEqual({ attentionThresholdCents: null })
+    await saveSettings(db, userA, unset)
+    expect(await getSettings(db, userA)).toEqual(unset)
+  })
+
+  it('refuses a negative planned daily spending', async () => {
+    await expect(saveSettings(db, userA, { attentionThresholdCents: null, plannedDailySpendingCents: -1 })).rejects.toThrow()
   })
 
   it('keeps each user settings apart', async () => {
-    await saveAttentionThreshold(db, userA, 50_000)
-    await saveAttentionThreshold(db, userB, 10_000)
+    await saveSettings(db, userA, { attentionThresholdCents: 50_000, plannedDailySpendingCents: 5_000 })
+    await saveSettings(db, userB, { attentionThresholdCents: 10_000, plannedDailySpendingCents: null })
 
-    expect(await getSettings(db, userA)).toEqual({ attentionThresholdCents: 50_000 })
-    expect(await getSettings(db, userB)).toEqual({ attentionThresholdCents: 10_000 })
+    expect(await getSettings(db, userA)).toEqual({ attentionThresholdCents: 50_000, plannedDailySpendingCents: 5_000 })
+    expect(await getSettings(db, userB)).toEqual({ attentionThresholdCents: 10_000, plannedDailySpendingCents: null })
   })
 })
