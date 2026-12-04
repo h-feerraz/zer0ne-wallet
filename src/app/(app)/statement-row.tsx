@@ -26,7 +26,7 @@ export function StatementRow({ statement, today }: { statement: CardStatement; t
         <details className='min-w-0 flex-1'>
           <summary className='cursor-pointer break-words'>
             {statement.description}
-            <span className='block text-xs text-zinc-500'>
+            <span className='block text-xs text-muted-foreground'>
               Vence em {displayDate(statement.dueDate)} · {confirmed ? 'Confirmada' : status === 'overdue' ? 'Atrasada' : 'Prevista'}
             </span>
           </summary>
@@ -48,7 +48,7 @@ export function StatementRow({ statement, today }: { statement: CardStatement; t
         </Button>
       </div>
       {statement.differenceCents !== null && (
-        <p className='text-xs text-zinc-500'>
+        <p className='text-xs text-muted-foreground'>
           Compras ao confirmar {formatCents(statement.purchaseTotalCents)} · Diferença {statement.differenceCents > 0 ? '+' : ''}{formatCents(statement.differenceCents)}
         </p>
       )}

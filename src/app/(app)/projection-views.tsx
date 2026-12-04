@@ -46,7 +46,7 @@ function MonthView({ days, selected, today }: { days: WalletDay[]; selected: Wal
       <MonthNavigation date={month} previous={previous?.date} next={next?.date} />
       <div className='grid grid-cols-7 gap-0.5 sm:gap-1'>
         {weekdays.map((weekday) => (
-          <span key={weekday} className='text-center text-xs text-zinc-500' title={weekday}>{weekday.slice(0, 3)}</span>
+          <span key={weekday} className='text-center text-xs text-muted-foreground' title={weekday}>{weekday.slice(0, 3)}</span>
         ))}
         {Array.from({ length: offset }, (_, index) => <span key={`blank-${index}`} />)}
         {Array.from({ length: daysBetween(month, nextMonth) }, (_, index) => {
@@ -75,7 +75,7 @@ function MonthView({ days, selected, today }: { days: WalletDay[]; selected: Wal
           </h3>
           <BalanceAmount cents={selected.balance} color={selected.color} />
         </div>
-        {selected.entries.length === 0 && <p className='px-3 pb-2 text-sm text-zinc-500'>Sem lançamentos</p>}
+        {selected.entries.length === 0 && <p className='px-3 pb-2 text-sm text-muted-foreground'>Sem lançamentos</p>}
         <DayDetails day={selected} today={today} />
       </section>
     </div>

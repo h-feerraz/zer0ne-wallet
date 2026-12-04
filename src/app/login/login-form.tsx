@@ -35,31 +35,34 @@ export function LoginForm() {
 
   const signingUp = mode === 'sign-up'
   return (
-    <main className='flex flex-1 flex-col items-center justify-center px-6'>
-      <form onSubmit={onSubmit} className='flex w-full max-w-sm flex-col gap-4'>
+    <main className='flex flex-1 flex-col items-center justify-center px-6 py-10'>
+      <form onSubmit={onSubmit} className='flex w-full max-w-sm flex-col gap-4 rounded-3xl border bg-card p-6 shadow-sm sm:p-8'>
+        <p className='font-bold tracking-tight text-primary'>zer0ne-wallet</p>
         <h1 className='text-2xl font-semibold tracking-tight'>
           {signingUp ? 'Criar conta' : 'Entrar'}
         </h1>
-        <Input name='email' type='email' placeholder='E-mail' autoComplete='email' required />
+        <label htmlFor='email' className='text-sm font-medium'>E-mail</label>
+        <Input id='email' name='email' type='email' autoComplete='email' spellCheck={false} required />
+        <label htmlFor='password' className='text-sm font-medium'>Senha</label>
         <Input
+          id='password'
           name='password'
           type='password'
-          placeholder='Senha'
           autoComplete={signingUp ? 'new-password' : 'current-password'}
           minLength={8}
           required
         />
         {error && (
-          <p role='alert' className='text-sm text-red-600'>
+          <p role='alert' className='text-sm text-red-600 dark:text-red-400'>
             {error}
           </p>
         )}
         <Button type='submit' disabled={pending}>
-          {signingUp ? 'Criar conta' : 'Entrar'}
+          {pending ? 'Aguarde…' : signingUp ? 'Criar conta' : 'Entrar'}
         </Button>
         <button
           type='button'
-          className='text-sm text-zinc-500 underline'
+          className='text-sm text-muted-foreground underline'
           onClick={() => {
             setError(null)
             setMode(signingUp ? 'sign-in' : 'sign-up')
