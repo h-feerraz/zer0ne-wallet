@@ -15,7 +15,7 @@ const day = (date: Date) => date.toISOString().slice(0, 10)
 
 // The user's rule, when `occurrenceDate` (if given) is one of its real occurrences.
 async function findRule(db: Db, userId: string, recurrenceId: string, occurrenceDate?: string): Promise<RecurrenceRecord | null> {
-  const row = await db.recurrence.findFirst({ where: { id: recurrenceId, userId } })
+  const row = await db.recurrence.findFirst({ where: { id: recurrenceId, userId, cardRule: null } })
   if (!row) return null
   const rule = toRecord(row)
   if (occurrenceDate !== undefined && !occurrences(rule, occurrenceDate, addDays(occurrenceDate, 1)).includes(occurrenceDate)) return null
@@ -58,7 +58,7 @@ export async function skipOccurrence(db: PrismaClient, userId: string, input: Ke
     if (linked) await tx.entry.delete({ where: { id: linked.id } })
     await tx.recurrenceSkip.create({ data: { recurrenceId: rule.id, occurrenceDate: asDate(input.occurrenceDate) } })
     return true
-  })
+  }, { isolationLevel: 'Serializable' })
 }
 
 export async function listSkips(db: PrismaClient, userId: string): Promise<Key[]> {

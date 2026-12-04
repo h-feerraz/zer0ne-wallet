@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, Pencil, Trash2 } from 'lucide-react'
+import { Check, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Entry } from '@/data/entries'
@@ -15,12 +15,13 @@ import {
   deleteRecurrenceAction,
   editRecurrenceAction,
   skipOccurrenceAction,
+  undoEntryCheckAction,
   updateEntryAction,
 } from './actions'
 import { DeleteForm } from './delete-form'
 import { EntryForm } from './entry-form'
 
-type Mode = 'check' | 'edit' | 'delete'
+type Mode = 'check' | 'undo' | 'edit' | 'delete'
 
 // Check, edit and delete for one entry. Each opens a dialog; closing it discards what was typed.
 // An occurrence of a recurrence, or the entry that stands in for one, is edited in a scope (only this,
@@ -46,7 +47,11 @@ export function EntryActions({ entry }: { entry: Entry }) {
   return (
     <>
       <span className='flex shrink-0 items-center gap-1'>
-        {entry.status !== 'confirmed' && (
+        {entry.status === 'confirmed' ? (
+          <Button variant='ghost' size='icon-lg' aria-label={`Desfazer confirmação de ${label}`} onClick={() => setMode('undo')}>
+            <Undo2 />
+          </Button>
+        ) : (
           <Button variant='ghost' size='icon-lg' aria-label={`Confirmar ${label}`} onClick={() => setMode('check')}>
             <Check />
           </Button>
@@ -81,6 +86,15 @@ export function EntryActions({ entry }: { entry: Entry }) {
                 submitLabel='Confirmar'
                 onSaved={close}
               />
+            </>
+          )}
+          {mode === 'undo' && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Desfazer confirmação?</DialogTitle>
+                <DialogDescription>O lançamento volta a previsto com a data e o valor atuais. Se a data já passou, ele aparece como atrasado.</DialogDescription>
+              </DialogHeader>
+              <DeleteForm action={undoEntryCheckAction} hidden={{ id: entry.id }} label='Desfazer confirmação' onSaved={close} />
             </>
           )}
           {mode === 'edit' && (

@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { createEntryAction } from './actions'
 import { EntryForm } from './entry-form'
 
-export function NewEntryButton({ today }: { today: string }) {
+export function NewEntryButton({ today, cards }: { today: string; cards: readonly { id: string; name: string }[] }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -28,6 +28,7 @@ export function NewEntryButton({ today }: { today: string }) {
           defaults={{ type: 'daily', date: today, amount: '', description: '' }}
           withRecurrence
           withDaily
+          cards={cards}
           submitLabel='Registrar'
           onSaved={() => setOpen(false)}
         />

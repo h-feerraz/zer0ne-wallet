@@ -32,24 +32,26 @@ export const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
 
 // Every function takes the id of the session user and only touches that user's rows.
 
+export function recurrenceData(input: RecurrenceInput) {
+  return {
+    type: input.type,
+    amountCents: input.amountCents,
+    description: input.description,
+    startDate: asDate(input.startDate),
+    intervalCount: input.every.count,
+    intervalUnit: input.every.unit,
+    endDate: input.endDate ? asDate(input.endDate) : null,
+    anchorDay: input.anchorDay,
+  }
+}
+
 export async function createRecurrence(db: PrismaClient, userId: string, input: RecurrenceInput): Promise<RecurrenceRecord> {
-  const row = await db.recurrence.create({
-    data: {
-      userId,
-      type: input.type,
-      amountCents: input.amountCents,
-      description: input.description,
-      startDate: asDate(input.startDate),
-      intervalCount: input.every.count,
-      intervalUnit: input.every.unit,
-      endDate: input.endDate ? asDate(input.endDate) : null,
-    },
-  })
+  const row = await db.recurrence.create({ data: { userId, ...recurrenceData(input) } })
   return toRecord(row)
 }
 
 export async function listRecurrences(db: PrismaClient, userId: string): Promise<RecurrenceRecord[]> {
-  const rows = await db.recurrence.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } })
+  const rows = await db.recurrence.findMany({ where: { userId, cardRule: null }, orderBy: { createdAt: 'asc' } })
   return rows.map(toRecord)
 }
 
@@ -57,7 +59,7 @@ export async function listRecurrences(db: PrismaClient, userId: string): Promise
 // as plain entries: the money did move.
 export async function deleteRecurrence(db: PrismaClient, userId: string, id: string): Promise<boolean> {
   return db.$transaction(async (tx) => {
-    if (!(await tx.recurrence.findFirst({ where: { id, userId }, select: { id: true } }))) return false
+    if (!(await tx.recurrence.findFirst({ where: { id, userId, cardRule: null }, select: { id: true } }))) return false
     // Planned entries of edited occurrences go with the rule; the confirmed ones stay.
     await tx.entry.deleteMany({ where: { recurrenceId: id, status: 'planned' } })
     // The foreign key clears recurrenceId; clear the occurrence date too, so no leftover points at a deleted rule.
@@ -75,25 +77,30 @@ export async function confirmOccurrence(
   userId: string,
   input: { recurrenceId: string; occurrenceDate: string; date: string; amountCents: number },
 ): Promise<Entry | null> {
-  const rule = await db.recurrence.findFirst({ where: { id: input.recurrenceId, userId } })
-  if (!rule) return null
-  const isOccurrence = occurrences(toRecord(rule), input.occurrenceDate, addDays(input.occurrenceDate, 1)).includes(input.occurrenceDate)
-  if (!isOccurrence) return null
-
   try {
-    const row = await db.entry.create({
-      data: {
-        userId,
-        type: rule.type,
-        description: rule.description,
-        status: 'confirmed',
-        date: asDate(input.date),
-        amountCents: input.amountCents,
-        recurrenceId: rule.id,
-        occurrenceDate: asDate(input.occurrenceDate),
-      },
-    })
-    return toEntry(row)
+    return await db.$transaction(async (tx) => {
+      const rule = await tx.recurrence.findFirst({ where: { id: input.recurrenceId, userId, cardRule: null } })
+      if (!rule) return null
+      const isOccurrence = occurrences(toRecord(rule), input.occurrenceDate, addDays(input.occurrenceDate, 1)).includes(input.occurrenceDate)
+      if (!isOccurrence) return null
+
+      const occurrenceDate = asDate(input.occurrenceDate)
+      const key = { recurrenceId: rule.id, occurrenceDate }
+      if (await tx.recurrenceSkip.findUnique({ where: { recurrenceId_occurrenceDate: key } })) return null
+
+      const row = await tx.entry.create({
+        data: {
+          ...key,
+          userId,
+          type: rule.type,
+          description: rule.description,
+          status: 'confirmed',
+          date: asDate(input.date),
+          amountCents: input.amountCents,
+        },
+      })
+      return toEntry(row)
+    }, { isolationLevel: 'Serializable' })
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null
     throw error

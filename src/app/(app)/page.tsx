@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
+import { listCards, listStatements } from '@/data/cards'
 import { listDailyExpenses } from '@/data/daily-expenses'
 import { listEntries, type Entry } from '@/data/entries'
 import { listSkips } from '@/data/recurrence-scopes'
@@ -8,26 +9,35 @@ import { listRecurrences } from '@/data/recurrences'
 import { getSettings } from '@/data/settings'
 import { db } from '@/lib/db'
 import { formatCents, todayInSaoPaulo } from '@/lib/money'
+import { availableToday } from '@/projection/available-today'
 import { attentionThreshold } from '@/projection/balance-color'
+import { monthSummary } from '@/projection/month-summary'
 import { projectBalances, projectionEnd } from '@/projection/projected-balance'
 import { expandRecurrences } from '@/recurrence/expand'
 import { BalanceAmount } from './balance-amount'
 import { NewEntryButton } from './new-entry-button'
-import { PastEntries, ProjectedList } from './projected-list'
+import { PastEntries, type WalletEntry } from './projected-list'
+import { ProjectionViews } from './projection-views'
 
-async function Entries({ today }: { today: string }) {
+type Search = { view?: string | string[]; day?: string | string[] }
+const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+async function Entries({ today, search }: { today: string; search: Search }) {
   const userId = await requireUser()
-  const [saved, rules, skips, settings, dailyExpenses] = await Promise.all([
+  const [saved, rules, skips, settings, dailyExpenses, cards, statements] = await Promise.all([
     listEntries(db, userId),
     listRecurrences(db, userId),
     listSkips(db, userId),
     getSettings(db, userId),
     listDailyExpenses(db, userId),
+    listCards(db, userId),
+    listStatements(db, userId, projectionEnd(today)),
   ])
   // Occurrences are calculated here (ADR 0002) and projected like any other entry, so the balance
   // at the top and the List come from one calculation.
-  const entries: Entry[] = [
+  const entries: WalletEntry[] = [
     ...saved,
+    ...statements,
     ...expandRecurrences(
       rules,
       // A skipped occurrence is taken like one with an entry: calculated no more.
@@ -38,52 +48,78 @@ async function Entries({ today }: { today: string }) {
       projectionEnd(today),
     ),
   ]
+  const plannedDailyCents = settings.plannedDailySpendingCents ?? 0
+  const available = availableToday(today, plannedDailyCents, dailyExpenses)
   const days = projectBalances(entries, today, {
     attentionThresholdCents: attentionThreshold(settings),
-    daily: { plannedDailyCents: settings.plannedDailySpendingCents ?? 0, expenses: dailyExpenses },
+    daily: { plannedDailyCents, expenses: dailyExpenses },
   })
+  const { performanceCents, lowest } = monthSummary(today, entries, dailyExpenses, days)
 
   return (
     <>
-      <section className='flex flex-col items-center gap-1 py-8'>
-        <p className='text-sm text-zinc-500'>Saldo hoje</p>
-        <p data-testid='todays-balance' className='text-4xl font-semibold tracking-tight'>
-          <BalanceAmount cents={days[0].balance} color={days[0].color} />
+      <section className='flex flex-col items-center gap-1 px-6 pt-8 text-center'>
+        <h1 className='text-sm text-zinc-500'>Ainda pode gastar hoje</h1>
+        <p className='text-4xl font-semibold tracking-tight'>{formatCents(available.remainingCents)}</p>
+        <p className='text-sm text-zinc-500'>
+          Gastou {formatCents(available.spentCents)} de {formatCents(available.dayCents)} · Diário previsto {formatCents(plannedDailyCents)}
         </p>
-        {days[0].daily.cents > 0 && (
-          <p data-testid='todays-daily' className='text-xs text-zinc-500'>
-            Já descontado: {days[0].daily.source === 'spent' ? 'gastos do diário de hoje' : 'diário previsto'} de {formatCents(days[0].daily.cents)}
-          </p>
-        )}
       </section>
+      <section className='mx-auto grid w-full max-w-md grid-cols-2 gap-4 px-4 py-6 text-center'>
+        <div>
+          <p className='text-sm text-zinc-500'>Saldo hoje</p>
+          <p data-testid='todays-balance' className='text-xl font-semibold tracking-tight sm:text-2xl'>
+            <BalanceAmount cents={days[0].balance} color={days[0].color} />
+          </p>
+          {days[0].daily.cents > 0 && (
+            <p data-testid='todays-daily' className='text-xs text-zinc-500'>
+              Já descontado: {days[0].daily.source === 'spent' ? 'gastos do diário de hoje' : 'diário previsto'} de {formatCents(days[0].daily.cents)}
+            </p>
+          )}
+        </div>
+        <div>
+          <p className='text-sm text-zinc-500'>Performance do mês</p>
+          <p className='text-xl font-semibold tracking-tight sm:text-2xl'>{formatCents(performanceCents)}</p>
+        </div>
+      </section>
+      {lowest && (
+        <p className={`mx-auto mb-2 w-[calc(100%-2rem)] max-w-md rounded-lg border p-3 text-center text-sm ${lowest.balance < 0 ? 'border-red-300 bg-red-50 font-medium text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200' : 'bg-muted'}`}>
+          {lowest.balance < 0 ? `Vai faltar ${formatCents(-lowest.balance)}` : `Menor saldo dos próximos 30 dias: ${formatCents(lowest.balance)}`}
+          {lowest.date === today ? ' hoje' : ` em ${shortDate.format(new Date(lowest.date + 'T00:00:00Z'))}`}
+        </p>
+      )}
       {entries.length === 0 && dailyExpenses.length === 0 && (
         <p className='px-6 pb-4 text-center text-sm text-zinc-500'>
           Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
         </p>
       )}
-      <PastEntries
-        entries={entries.filter((entry) => entry.date < today && entry.status === 'confirmed')}
-        dailyExpenses={dailyExpenses.filter((expense) => expense.date < today)}
-        today={today}
+      <ProjectionViews
+        days={days} today={today} view={search.view} date={search.day}
+        history={
+          <PastEntries
+            entries={entries.filter((entry) => entry.date < today && entry.status === 'confirmed')}
+            dailyExpenses={dailyExpenses.filter((expense) => expense.date < today)}
+            today={today}
+          />
+        }
       />
-      <ProjectedList days={days} today={today} />
-      <NewEntryButton today={today} />
+      <NewEntryButton today={today} cards={cards} />
     </>
   )
 }
 
-export default function Home() {
+export default function Home({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <main className='flex flex-1 flex-col'>
       <Suspense fallback={<p className='py-8 text-center text-sm text-zinc-500'>Carregando…</p>}>
-        <EntriesWithToday />
+        <EntriesWithToday searchParams={searchParams} />
       </Suspense>
     </main>
   )
 }
 
 // "Today" depends on the clock, so it is read at request time, not at build time.
-async function EntriesWithToday() {
+async function EntriesWithToday({ searchParams }: { searchParams: Promise<Search> }) {
   await connection()
-  return <Entries today={todayInSaoPaulo()} />
+  return <Entries today={todayInSaoPaulo()} search={await searchParams} />
 }

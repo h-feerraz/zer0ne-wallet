@@ -64,7 +64,11 @@ export function projectBalances<E extends ProjectableEntry, D extends DailyExpen
   for (const entry of entries) {
     const date = entryStatus(entry, today) === 'overdue' ? today : entry.date
     if (date < today) balance += signed(entry)
-    else if (date < end) byDay.set(date, [...(byDay.get(date) ?? []), entry])
+    else if (date < end) {
+      const group = byDay.get(date)
+      if (group) group.push(entry)
+      else byDay.set(date, [entry])
+    }
   }
 
   // Within today, overdue entries come first, oldest first; the others keep their order.

@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react'
+import type { CardStatement } from '@/card/statements'
 import { ENTRY_TYPE_LABELS } from '@/entries/entry-types'
 import { formatCents } from '@/lib/money'
 import { entryStatus, type DisplayStatus } from '@/entries/entry-status'
@@ -8,6 +9,10 @@ import type { Entry } from '@/data/entries'
 import type { ProjectedDay } from '@/projection/projected-balance'
 import { BalanceAmount } from './balance-amount'
 import { DailyExpenseActions } from './daily-expense-actions'
+import { StatementRow } from './statement-row'
+
+export type WalletEntry = Entry | CardStatement
+export type WalletDay = ProjectedDay<WalletEntry, DailyExpense>
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
@@ -20,10 +25,11 @@ const STATUS_STYLE: Record<DisplayStatus, string> = {
   overdue: 'font-medium text-red-600',
 }
 
-function EntryRows({ entries, today, showDate = false }: { entries: Entry[]; today: string; showDate?: boolean }) {
+function EntryRows({ entries, today, showDate = false }: { entries: WalletEntry[]; today: string; showDate?: boolean }) {
   return (
     <ul className='mb-3 flex flex-col gap-2 rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900'>
       {entries.map((entry) => {
+        if ('cardId' in entry) return <StatementRow key={entry.id} statement={entry} today={today} />
         const status = entryStatus(entry, today)
         return (
           <li key={entry.id} data-testid='entry' data-status={status} className='flex items-center justify-between gap-2 text-sm'>
@@ -47,7 +53,7 @@ function EntryRows({ entries, today, showDate = false }: { entries: Entry[]; tod
 }
 
 // Diário of the day: what was spent, one row per expense, or the planned value while nothing was spent.
-function DailyRows({ daily }: { daily: ProjectedDay<Entry, DailyExpense>['daily'] }) {
+function DailyRows({ daily }: { daily: WalletDay['daily'] }) {
   if (daily.source === 'planned') {
     if (daily.cents === 0) return null
     return (
@@ -80,7 +86,7 @@ function Chevron() {
   return <ChevronDown aria-hidden className='size-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180' />
 }
 
-function Day({ day, isToday, today }: { day: ProjectedDay<Entry, DailyExpense>; isToday: boolean; today: string }) {
+function Day({ day, isToday, today }: { day: WalletDay; isToday: boolean; today: string }) {
   const count = day.entries.length
   const overdue = day.entries.filter((entry) => entryStatus(entry, today) === 'overdue').length
   return (
@@ -104,15 +110,23 @@ function Day({ day, isToday, today }: { day: ProjectedDay<Entry, DailyExpense>; 
             <Chevron />
           </span>
         </summary>
-        {count > 0 && <EntryRows entries={day.entries} today={today} />}
-        <DailyRows daily={day.daily} />
+        <DayDetails day={day} today={today} />
       </details>
     </li>
   )
 }
 
+export function DayDetails({ day, today }: { day: WalletDay; today: string }) {
+  return (
+    <>
+      {day.entries.length > 0 && <EntryRows entries={day.entries} today={today} />}
+      <DailyRows daily={day.daily} />
+    </>
+  )
+}
+
 // Visualização Lista: one row per day, grouped by month. Tapping a day opens its entries.
-export function ProjectedList({ days, today }: { days: ProjectedDay<Entry, DailyExpense>[]; today: string }) {
+export function ProjectedList({ days, today }: { days: WalletDay[]; today: string }) {
   const months = Map.groupBy(days, (day) => day.date.slice(0, 7))
   return (
     <div className='mx-auto flex w-full max-w-md flex-col gap-4 px-6 pb-24'>
@@ -136,7 +150,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
 
 // Confirmed entries and gastos do diário dated before today count in today's balance but have no day
 // in the List, so they are kept reachable here, most recent first. Overdue entries are on today instead.
-export function PastEntries({ entries, dailyExpenses, today }: { entries: Entry[]; dailyExpenses: DailyExpense[]; today: string }) {
+export function PastEntries({ entries, dailyExpenses, today }: { entries: WalletEntry[]; dailyExpenses: DailyExpense[]; today: string }) {
   if (entries.length === 0 && dailyExpenses.length === 0) return null
   const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date))
   const sortedDaily = [...dailyExpenses].sort((a, b) => b.date.localeCompare(a.date))
