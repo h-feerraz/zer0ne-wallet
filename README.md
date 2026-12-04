@@ -16,7 +16,9 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Abra <http://localhost:3000>. Os testes (`pnpm test`) incluem testes de integração que só rodam contra o banco local.
+Abra <http://localhost:3000>.
+
+Os testes (`pnpm test`) incluem testes de integração que apagam dados. Eles usam só um banco separado, `zer0ne_wallet_test` (`TEST_DATABASE_URL`, no mesmo container), que o próprio `pnpm test` cria e migra. Eles recusam bancos fora desta máquina e nunca tocam no banco de desenvolvimento (`DATABASE_URL`), onde ficam a sua conta e os seus lançamentos.
 
 ## Deploy
 
