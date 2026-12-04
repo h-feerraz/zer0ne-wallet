@@ -1,3 +1,4 @@
+import { entryStatus } from '../entries/entry-status'
 import type { EntryStatus } from '../entries/entry-types'
 import { type BalanceEntry, signedAmount as signed } from './todays-balance'
 
@@ -36,11 +37,14 @@ export function projectBalances<E extends ProjectableEntry>(entries: readonly E[
   let balance = 0
   const byDay = new Map<string, E[]>()
   for (const entry of entries) {
-    const overdue = entry.status === 'planned' && entry.date < today
-    const date = overdue ? today : entry.date
+    const date = entryStatus(entry, today) === 'overdue' ? today : entry.date
     if (date < today) balance += signed(entry)
     else if (date < end) byDay.set(date, [...(byDay.get(date) ?? []), entry])
   }
+
+  // Within today, overdue entries come first, oldest first; the others keep their order.
+  const ofToday = byDay.get(today)
+  if (ofToday) byDay.set(today, [...ofToday.filter((e) => e.date < today).sort((a, b) => a.date.localeCompare(b.date)), ...ofToday.filter((e) => e.date >= today)])
 
   const days: ProjectedDay<E>[] = []
   for (let ms = parse(today); ms < parse(end); ms += DAY_MS) {

@@ -52,7 +52,14 @@ export async function createEntryAction(previous: EntryFormState, form: FormData
   const userId = await requireUser()
   const fields = readEntryFields(form)
   if ('error' in fields) return { ...previous, error: fields.error }
-  return save(previous, async () => (await createEntry(db, userId, fields), true), SAVE_ERROR)
+  return save(
+    previous,
+    async () => {
+      await createEntry(db, userId, fields)
+      return true
+    },
+    SAVE_ERROR,
+  )
 }
 
 export async function updateEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {

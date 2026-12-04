@@ -5,6 +5,7 @@ import { Check, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Entry } from '@/data/entries'
+import { ENTRY_TYPE_LABELS } from '@/entries/entry-types'
 import { centsToReais } from '@/lib/money'
 import { confirmEntryAction, deleteEntryAction, updateEntryAction, type EntryFormState } from './actions'
 import { EntryForm } from './entry-form'
@@ -36,7 +37,8 @@ function DeleteForm({ id, onSaved }: { id: string; onSaved: () => void }) {
 export function EntryActions({ entry }: { entry: Entry }) {
   const [mode, setMode] = useState<Mode | null>(null)
   const close = () => setMode(null)
-  const label = entry.description || 'lançamento'
+  // Names the entry for screen readers even without a description, e.g. "saída de 07/12".
+  const label = `${entry.description || ENTRY_TYPE_LABELS[entry.type].toLowerCase()} de ${entry.date.slice(8, 10)}/${entry.date.slice(5, 7)}`
   const defaults = {
     id: entry.id,
     type: entry.type,
@@ -47,16 +49,16 @@ export function EntryActions({ entry }: { entry: Entry }) {
 
   return (
     <>
-      <span className='flex shrink-0 items-center'>
+      <span className='flex shrink-0 items-center gap-1'>
         {entry.status !== 'confirmed' && (
-          <Button variant='ghost' size='icon-sm' aria-label={`Confirmar ${label}`} onClick={() => setMode('check')}>
+          <Button variant='ghost' size='icon-lg' aria-label={`Confirmar ${label}`} onClick={() => setMode('check')}>
             <Check />
           </Button>
         )}
-        <Button variant='ghost' size='icon-sm' aria-label={`Editar ${label}`} onClick={() => setMode('edit')}>
+        <Button variant='ghost' size='icon-lg' aria-label={`Editar ${label}`} onClick={() => setMode('edit')}>
           <Pencil />
         </Button>
-        <Button variant='ghost' size='icon-sm' aria-label={`Excluir ${label}`} onClick={() => setMode('delete')}>
+        <Button variant='ghost' size='icon-lg' aria-label={`Excluir ${label}`} onClick={() => setMode('delete')}>
           <Trash2 />
         </Button>
       </span>

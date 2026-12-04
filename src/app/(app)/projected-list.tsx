@@ -48,6 +48,7 @@ function Chevron() {
 
 function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boolean; today: string }) {
   const count = day.entries.length
+  const overdue = day.entries.filter((entry) => entryStatus(entry, today) === 'overdue').length
   return (
     <li>
       <details className='group' data-testid='projected-day' data-date={day.date}>
@@ -59,6 +60,9 @@ function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boole
             </span>
             <span className='text-xs text-zinc-500'>
               {count === 0 ? 'Sem lançamentos' : count === 1 ? '1 lançamento' : `${count} lançamentos`}
+              {overdue > 0 && (
+                <span className='text-red-600'> · {overdue === 1 ? '1 atrasado' : `${overdue} atrasados`}</span>
+              )}
             </span>
           </span>
           <span className='flex items-center gap-2'>

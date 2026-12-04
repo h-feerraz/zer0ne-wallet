@@ -142,6 +142,15 @@ describe('projectBalances', () => {
       expect(projectBalances([salary], today)[0].entries).toEqual([])
     })
 
+    it('lists overdue entries first in today, oldest first', () => {
+      const olderOverdue = { type: 'expense', date: '2026-12-01', amountCents: 1_000, status: 'planned' } as const
+      const ofToday = { type: 'income', date: today, amountCents: 5_000, status: 'planned' } as const
+
+      const days = projectBalances([ofToday, overdueRent, olderOverdue], today)
+
+      expect(days[0].entries).toEqual([olderOverdue, overdueRent, ofToday])
+    })
+
     it('carries the overdue amount into every later day', () => {
       const days = projectBalances([salary, overdueRent], today)
 
