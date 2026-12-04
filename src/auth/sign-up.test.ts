@@ -50,4 +50,40 @@ describe('sign-up', () => {
     await auth.api.signOut({ headers })
     expect(await auth.api.getSession({ headers })).toBeNull()
   })
+
+  describe('through the real route handler (/api/auth/sign-up/email)', () => {
+    const signUp = (email: string) =>
+      auth.handler(
+        new Request('http://localhost:3000/api/auth/sign-up/email', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+          body: JSON.stringify({ name: 'Eve', email, password: 'a-long-password-1' }),
+        }),
+      )
+
+    it.each(['eve@example.com', 'EVE@Example.com', 'ana@example.com.evil.com'])(
+      'answers 403 and creates no user for %j',
+      async (email) => {
+        const response = await signUp(email)
+
+        expect(response.status).toBe(403)
+        expect((await response.json()).message).toMatch(/não está aberto/i)
+        expect(await db.user.count()).toBe(0)
+      },
+    )
+
+    it('rejects an email padded with spaces and creates no user', async () => {
+      const response = await signUp('  eve@example.com  ')
+
+      expect(response.status).toBeGreaterThanOrEqual(400)
+      expect(await db.user.count()).toBe(0)
+    })
+
+    it('accepts an allowed email in another letter case', async () => {
+      const response = await signUp('ANA@Example.com')
+
+      expect(response.status).toBe(200)
+      expect((await db.user.findMany()).map((u) => u.email)).toEqual(['ana@example.com'])
+    })
+  })
 })
