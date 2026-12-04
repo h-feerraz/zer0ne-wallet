@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ENTRY_TYPES, ENTRY_TYPE_LABELS, type EntryType } from '@/entries/entry-types'
+import { impactMessage } from '@/recurrence/impact-message'
 import type { EntryFormState } from './actions'
 
 export type EntryFormDefaults = {
@@ -25,12 +26,20 @@ type Props = {
   hidden?: Record<string, string>
   /** Shows "repeat every N ..." with an optional end date (creating only). */
   withRecurrence?: boolean
+  /** Asks what to change when editing an occurrence: only this, this and the following, or all. */
+  withScope?: boolean
   submitLabel: string
   onSaved: () => void
 }
 
+const SCOPES = [
+  { value: 'this', label: 'Só esta' },
+  { value: 'following', label: 'Esta e as seguintes' },
+  { value: 'all', label: 'Todas' },
+] as const
+
 // Lives inside a dialog, so closing the dialog discards its state, error included.
-export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, submitLabel, onSaved }: Props) {
+export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, withScope = false, submitLabel, onSaved }: Props) {
   const [state, formAction, pending] = useActionState(
     async (previous: EntryFormState, form: FormData) => {
       const next = await action(previous, form)
@@ -55,6 +64,18 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
       {Object.entries(hidden ?? {}).map(([name, value]) => (
         <input key={name} type='hidden' name={name} value={value} />
       ))}
+      {withScope && (
+        <fieldset className='flex flex-col gap-1.5 text-sm'>
+          <legend className='mb-1 text-zinc-500'>O que alterar</legend>
+          {SCOPES.map(({ value, label }) => (
+            <label key={value} className='flex items-center gap-1.5'>
+              <input type='radio' name='scope' value={value} defaultChecked={value === 'this'} />
+              {label}
+            </label>
+          ))}
+          <p className='text-xs text-zinc-500'>A data vale só para “Só esta”.</p>
+        </fieldset>
+      )}
       {fields === 'all' && (
         <fieldset className='flex gap-4 text-sm'>
           <legend className='sr-only'>Tipo</legend>
@@ -90,13 +111,21 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
           </label>
         </fieldset>
       )}
+      {state.warning && (
+        <div role='alert' className='rounded-md border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900'>
+          <p>{impactMessage(state.warning)}</p>
+          <p>Para seguir assim, confirme abaixo. Se mudar algo, o aviso volta.</p>
+          <input type='hidden' name='ackCount' value={state.warning.count} />
+          <input type='hidden' name='ackBalance' value={state.warning.balanceChangeCents} />
+        </div>
+      )}
       {state.error && (
         <p role='alert' className='text-sm text-red-600'>
           {state.error}
         </p>
       )}
       <Button type='submit' disabled={pending}>
-        {submitLabel}
+        {state.warning ? 'Confirmar e alterar todos' : submitLabel}
       </Button>
     </form>
   )

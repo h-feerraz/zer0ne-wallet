@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/auth/require-user'
 import { confirmEntry, createEntry, deleteEntry, updateEntry } from '@/data/entries'
+import { editAll, editFollowing, editOnlyThis, previewEditAll, skipOccurrence } from '@/data/recurrence-scopes'
 import { confirmOccurrence, createRecurrence, deleteRecurrence } from '@/data/recurrences'
 import { ENTRY_TYPES, type EntryType } from '@/entries/entry-types'
 import { db } from '@/lib/db'
@@ -10,7 +11,8 @@ import { isValidEntryDate, parseReais, todayInSaoPaulo } from '@/lib/money'
 import { MAX_PAST_OCCURRENCES, pastOccurrenceCount, type RecurrenceUnit } from '@/recurrence/occurrences'
 
 // `saved` counts successful saves, so a form can tell a new success from an old one.
-export type EntryFormState = { error?: string; saved?: number }
+// `warning` asks the person to confirm before an edit of all occurrences rewrites confirmed entries.
+export type EntryFormState = { error?: string; saved?: number; warning?: { count: number; balanceChangeCents: number } }
 export type CreateEntryState = EntryFormState
 
 const SAVE_ERROR = 'Não foi possível salvar. Tente de novo.'
@@ -140,4 +142,45 @@ export async function confirmOccurrenceAction(previous: EntryFormState, form: Fo
 export async function deleteRecurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
   return save(previous, () => deleteRecurrence(db, userId, String(form.get('recurrenceId') ?? '')), 'Recorrência não encontrada.')
+}
+
+// The edit of one occurrence of a recurrence, in the scope the person chose (ADR 0002). `recurrenceId`
+// and `occurrenceDate` come from the form, but every lookup uses the session user.
+// "all" first answers with a warning when it would change confirmed entries; the person confirms by
+// sending the same form back with the count and balance impact they saw (`ackCount`, `ackBalance`),
+// and an edit that moved the numbers since is warned about again.
+export async function editRecurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  const fields = readEntryFields(form)
+  if ('error' in fields) return { ...previous, error: fields.error }
+  const { date, ...changes } = fields
+  const recurrenceId = String(form.get('recurrenceId') ?? '')
+  const occurrenceDate = String(form.get('occurrenceDate') ?? '')
+  const scope = form.get('scope')
+  const missing = 'Lançamento não encontrado.'
+
+  if (scope === 'this') {
+    return save({ saved: previous.saved }, async () => (await editOnlyThis(db, userId, { recurrenceId, occurrenceDate, ...changes, date })) !== null, missing)
+  }
+  if (scope === 'following') {
+    return save({ saved: previous.saved }, async () => (await editFollowing(db, userId, { recurrenceId, occurrenceDate, ...changes })) !== null, missing)
+  }
+  if (scope === 'all') {
+    const impact = await previewEditAll(db, userId, { recurrenceId, ...changes })
+    if (!impact) return { saved: previous.saved, error: missing }
+    const acknowledged = form.get('ackCount') === String(impact.count) && form.get('ackBalance') === String(impact.balanceChangeCents)
+    if (impact.count > 0 && !acknowledged) return { saved: previous.saved, warning: impact }
+    return save({ saved: previous.saved }, async () => (await editAll(db, userId, { recurrenceId, ...changes })) !== null, missing)
+  }
+  return { saved: previous.saved, error: 'Escolha o que alterar.' }
+}
+
+// Delete only this occurrence of a recurrence.
+export async function skipOccurrenceAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  return save(
+    previous,
+    () => skipOccurrence(db, userId, { recurrenceId: String(form.get('recurrenceId') ?? ''), occurrenceDate: String(form.get('occurrenceDate') ?? '') }),
+    'Não foi possível excluir só esta ocorrência.',
+  )
 }

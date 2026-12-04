@@ -56,6 +56,8 @@ export async function listRecurrences(db: PrismaClient, userId: string): Promise
 export async function deleteRecurrence(db: PrismaClient, userId: string, id: string): Promise<boolean> {
   return db.$transaction(async (tx) => {
     if (!(await tx.recurrence.findFirst({ where: { id, userId }, select: { id: true } }))) return false
+    // Planned entries of edited occurrences go with the rule; the confirmed ones stay.
+    await tx.entry.deleteMany({ where: { recurrenceId: id, status: 'planned' } })
     // The foreign key clears recurrenceId; clear the occurrence date too, so no leftover points at a deleted rule.
     await tx.entry.updateMany({ where: { recurrenceId: id }, data: { occurrenceDate: null } })
     await tx.recurrence.delete({ where: { id } })

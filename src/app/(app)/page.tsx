@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
 import { listEntries, type Entry } from '@/data/entries'
+import { listSkips } from '@/data/recurrence-scopes'
 import { listRecurrences } from '@/data/recurrences'
 import { getSettings } from '@/data/settings'
 import { db } from '@/lib/db'
@@ -15,9 +16,10 @@ import { PastEntries, ProjectedList } from './projected-list'
 
 async function Entries({ today }: { today: string }) {
   const userId = await requireUser()
-  const [saved, rules, settings] = await Promise.all([
+  const [saved, rules, skips, settings] = await Promise.all([
     listEntries(db, userId),
     listRecurrences(db, userId),
+    listSkips(db, userId),
     getSettings(db, userId),
   ])
   // Occurrences are calculated here (ADR 0002) and projected like any other entry, so the balance
@@ -26,7 +28,11 @@ async function Entries({ today }: { today: string }) {
     ...saved,
     ...expandRecurrences(
       rules,
-      saved.filter((entry): entry is Entry & { recurrenceId: string; occurrenceDate: string } => entry.recurrenceId !== null && entry.occurrenceDate !== null),
+      // A skipped occurrence is taken like one with an entry: calculated no more.
+      [
+        ...saved.filter((entry): entry is Entry & { recurrenceId: string; occurrenceDate: string } => entry.recurrenceId !== null && entry.occurrenceDate !== null),
+        ...skips,
+      ],
       projectionEnd(today),
     ),
   ]

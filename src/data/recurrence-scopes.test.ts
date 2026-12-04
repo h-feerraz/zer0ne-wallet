@@ -58,6 +58,18 @@ describe('only this occurrence', () => {
   })
 })
 
+describe('deleting the whole rule', () => {
+  it('also deletes the planned entries of edited occurrences, and keeps the confirmed ones', async () => {
+    const rule = await createRecurrence(db, userA, rent)
+    await editOnlyThis(db, userA, { recurrenceId: rule.id, occurrenceDate: '2027-02-05', ...changes, date: '2027-02-05' })
+    await confirm(rule.id, '2027-03-05')
+
+    await deleteRecurrence(db, userA, rule.id)
+
+    expect(await listEntries(db, userA)).toMatchObject([{ status: 'confirmed', recurrenceId: null, occurrenceDate: null }])
+  })
+})
+
 describe('skipping one occurrence (delete only this)', () => {
   it('records the skip, once', async () => {
     const rule = await createRecurrence(db, userA, rent)
