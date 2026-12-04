@@ -6,8 +6,8 @@ import { confirmEntry, createEntry, deleteEntry, updateEntry } from '@/data/entr
 import { confirmOccurrence, createRecurrence, deleteRecurrence } from '@/data/recurrences'
 import { ENTRY_TYPES, type EntryType } from '@/entries/entry-types'
 import { db } from '@/lib/db'
-import { isValidEntryDate, parseReais } from '@/lib/money'
-import type { RecurrenceUnit } from '@/recurrence/occurrences'
+import { isValidEntryDate, parseReais, todayInSaoPaulo } from '@/lib/money'
+import { MAX_PAST_OCCURRENCES, pastOccurrenceCount, type RecurrenceUnit } from '@/recurrence/occurrences'
 
 // `saved` counts successful saves, so a form can tell a new success from an old one.
 export type EntryFormState = { error?: string; saved?: number }
@@ -66,12 +66,22 @@ function readRepeat(form: FormData, startDate: string): Failure | { every: { cou
   return { every: { count, unit }, endDate }
 }
 
+// A rule that starts long ago would put hundreds of overdue entries on today; refuse it.
+function tooManyOverdue(startDate: string, repeat: { every: { count: number; unit: RecurrenceUnit }; endDate: string | null }) {
+  const overdue = pastOccurrenceCount({ startDate, ...repeat }, todayInSaoPaulo())
+  return overdue > MAX_PAST_OCCURRENCES
+    ? `Essa repetição começaria com ${overdue} lançamentos atrasados (o máximo é ${MAX_PAST_OCCURRENCES}). Use uma data inicial mais recente.`
+    : null
+}
+
 export async function createEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
   const fields = readEntryFields(form)
   if ('error' in fields) return { ...previous, error: fields.error }
   const repeat = readRepeat(form, fields.date)
   if (repeat && 'error' in repeat) return { ...previous, error: repeat.error }
+  const tooMany = repeat && tooManyOverdue(fields.date, repeat)
+  if (tooMany) return { ...previous, error: tooMany }
   if (repeat) {
     const { date, ...rest } = fields
     return save(previous, async () => {
