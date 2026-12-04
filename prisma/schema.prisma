@@ -19,6 +19,7 @@ model User {
   accounts      Account[]
   entries       Entry[]
   recurrences   Recurrence[]
+  settings      Settings?
 
   @@map("user")
 }
@@ -139,4 +140,14 @@ model Recurrence {
 
   @@index([userId])
   @@map("recurrence")
+}
+
+// Configuração: one row per user, created on first save. Null means "use the default".
+model Settings {
+  userId                  String   @id
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attentionThresholdCents Int?
+  updatedAt               DateTime @updatedAt
+
+  @@map("settings")
 }

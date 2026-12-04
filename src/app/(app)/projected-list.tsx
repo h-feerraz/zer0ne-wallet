@@ -5,6 +5,7 @@ import { entryStatus, type DisplayStatus } from '@/entries/entry-status'
 import { EntryActions } from './entry-actions'
 import type { Entry } from '@/data/entries'
 import type { ProjectedDay } from '@/projection/projected-balance'
+import { BalanceAmount } from './balance-amount'
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
@@ -67,7 +68,7 @@ function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boole
             </span>
           </span>
           <span className='flex items-center gap-2'>
-            <span className={day.balance < 0 ? 'text-red-600' : ''}>{formatCents(day.balance)}</span>
+            <BalanceAmount cents={day.balance} color={day.color} />
             <Chevron />
           </span>
         </summary>

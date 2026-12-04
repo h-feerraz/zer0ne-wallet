@@ -3,16 +3,23 @@ import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
 import { listEntries, type Entry } from '@/data/entries'
 import { listRecurrences } from '@/data/recurrences'
+import { getSettings } from '@/data/settings'
 import { db } from '@/lib/db'
-import { formatCents, todayInSaoPaulo } from '@/lib/money'
+import { todayInSaoPaulo } from '@/lib/money'
+import { attentionThreshold } from '@/projection/balance-color'
 import { projectBalances, projectionEnd } from '@/projection/projected-balance'
 import { expandRecurrences } from '@/recurrence/expand'
+import { BalanceAmount } from './balance-amount'
 import { NewEntryButton } from './new-entry-button'
 import { PastEntries, ProjectedList } from './projected-list'
 
 async function Entries({ today }: { today: string }) {
   const userId = await requireUser()
-  const [saved, rules] = await Promise.all([listEntries(db, userId), listRecurrences(db, userId)])
+  const [saved, rules, settings] = await Promise.all([
+    listEntries(db, userId),
+    listRecurrences(db, userId),
+    getSettings(db, userId),
+  ])
   // Occurrences are calculated here (ADR 0002) and projected like any other entry, so the balance
   // at the top and the List come from one calculation.
   const entries: Entry[] = [
@@ -23,18 +30,14 @@ async function Entries({ today }: { today: string }) {
       projectionEnd(today),
     ),
   ]
-  const days = projectBalances(entries, today)
-  const balance = days[0].balance
+  const days = projectBalances(entries, today, attentionThreshold(settings))
 
   return (
     <>
       <section className='flex flex-col items-center gap-1 py-8'>
         <p className='text-sm text-zinc-500'>Saldo hoje</p>
-        <p
-          data-testid='todays-balance'
-          className={`text-4xl font-semibold tracking-tight ${balance < 0 ? 'text-red-600' : ''}`}
-        >
-          {formatCents(balance)}
+        <p data-testid='todays-balance' className='text-4xl font-semibold tracking-tight'>
+          <BalanceAmount cents={days[0].balance} color={days[0].color} />
         </p>
       </section>
       {entries.length === 0 && (

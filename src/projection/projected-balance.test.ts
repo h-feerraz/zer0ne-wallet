@@ -14,7 +14,7 @@ describe('projectBalances', () => {
     const days = projectBalances([], today)
 
     expect(days).toHaveLength(365)
-    expect(days[0]).toEqual({ date: '2026-12-10', balance: 0, entries: [] })
+    expect(days[0]).toEqual({ date: '2026-12-10', balance: 0, color: 'yellow', entries: [] })
     expect(days.at(-1)?.date).toBe('2027-12-09')
   })
 
@@ -190,3 +190,24 @@ describe('projectBalances', () => {
   })
 })
 
+describe('projectBalances colors', () => {
+  it('colors each day from its balance and the attention threshold', () => {
+    const entries = [
+      { type: 'income', date: today, amountCents: 1_000, status: 'confirmed' },
+      { type: 'expense', date: '2026-12-11', amountCents: 600, status: 'planned' },
+      { type: 'expense', date: '2026-12-12', amountCents: 500, status: 'planned' },
+    ] as const
+
+    const days = projectBalances(entries, today, 400)
+
+    expect(days.slice(0, 3).map((day) => [day.balance, day.color])).toEqual([
+      [1_000, 'green'],
+      [400, 'yellow'],
+      [-100, 'red'],
+    ])
+  })
+
+  it('uses a zero threshold by default', () => {
+    expect(projectBalances([], today)[0].color).toBe('yellow')
+  })
+})
