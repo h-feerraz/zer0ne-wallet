@@ -26,7 +26,11 @@ O banco de produção é PostgreSQL no Supabase (São Paulo). Na Vercel, defina 
 
 - `DATABASE_URL`: transaction pooler do Supabase (`*.pooler.supabase.com`, porta 6543), usada pelo app.
 - `DIRECT_URL`: session pooler do Supabase (`*.pooler.supabase.com`, porta 5432), usada pelas migrações. Não use o host direto `db.<ref>.supabase.co`, que só tem IPv6.
-- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` e `ALLOWED_EMAILS`: login e cadastro restrito (veja `.env.example`).
+- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` e `ALLOWED_EMAILS`: login e cadastro restrito (veja `.env.example`). `BETTER_AUTH_SECRET` é obrigatório em produção: o app não inicia sem um segredo real.
+
+**Passo obrigatório após o primeiro deploy:** crie a sua própria conta logo em seguida, antes de divulgar a URL. O cadastro não verifica o e-mail, então, até a conta existir, qualquer pessoa que souber um e-mail da lista de permitidos pode se cadastrar com ele.
+
+**Previews sem login:** como `BETTER_AUTH_*` valem só em Production, os previews da Vercel não permitem entrar (a URL deles não é a de `BETTER_AUTH_URL`). Isso é intencional.
 
 ## Stack
 
