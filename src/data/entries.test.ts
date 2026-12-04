@@ -52,4 +52,10 @@ describe('entries', () => {
     expect(await deleteEntry(db, userA, entry.id)).toBe(true)
     expect(await listEntries(db, userA)).toEqual([])
   })
+
+  it.each([0, -500])('makes the database refuse an amount of %i cents', async (amountCents) => {
+    await expect(
+      db.entry.create({ data: { userId: userA, type: 'income', date: new Date('2026-12-01'), amountCents } }),
+    ).rejects.toThrow()
+  })
 })
