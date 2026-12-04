@@ -8,10 +8,12 @@ import type { EntryFormState } from './actions'
 export function DeleteForm({
   action: deleteAction,
   hidden,
+  label = 'Excluir',
   onSaved,
 }: {
   action: (previous: EntryFormState, form: FormData) => Promise<EntryFormState>
   hidden: Record<string, string>
+  label?: string
   onSaved: () => void
 }) {
   const [state, action, pending] = useActionState(async (previous: EntryFormState, form: FormData) => {
@@ -30,7 +32,7 @@ export function DeleteForm({
         </p>
       )}
       <Button type='submit' variant='destructive' disabled={pending}>
-        Excluir
+        {label}
       </Button>
     </form>
   )

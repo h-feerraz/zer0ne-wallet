@@ -7,7 +7,7 @@ import { toEntry, type Entry } from './entries'
 
 export type RecurrenceInput = Omit<RecurrenceRecord, 'id'>
 
-const toRecord = (row: {
+export const toRecord = (row: {
   id: string
   type: RecurrenceRecord['type']
   amountCents: number
@@ -16,6 +16,7 @@ const toRecord = (row: {
   intervalCount: number
   intervalUnit: RecurrenceRecord['every']['unit']
   endDate: Date | null
+  anchorDay: number | null
 }): RecurrenceRecord => ({
   id: row.id,
   type: row.type,
@@ -24,9 +25,10 @@ const toRecord = (row: {
   startDate: row.startDate.toISOString().slice(0, 10),
   every: { count: row.intervalCount, unit: row.intervalUnit },
   endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
+  anchorDay: row.anchorDay,
 })
 
-const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
+export const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
 
 // Every function takes the id of the session user and only touches that user's rows.
 
@@ -56,6 +58,8 @@ export async function listRecurrences(db: PrismaClient, userId: string): Promise
 export async function deleteRecurrence(db: PrismaClient, userId: string, id: string): Promise<boolean> {
   return db.$transaction(async (tx) => {
     if (!(await tx.recurrence.findFirst({ where: { id, userId }, select: { id: true } }))) return false
+    // Planned entries of edited occurrences go with the rule; the confirmed ones stay.
+    await tx.entry.deleteMany({ where: { recurrenceId: id, status: 'planned' } })
     // The foreign key clears recurrenceId; clear the occurrence date too, so no leftover points at a deleted rule.
     await tx.entry.updateMany({ where: { recurrenceId: id }, data: { occurrenceDate: null } })
     await tx.recurrence.delete({ where: { id } })

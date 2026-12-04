@@ -125,22 +125,37 @@ enum RecurrenceUnit {
 
 // Recorrência: a rule. Its occurrences are calculated, not stored (ADR 0002).
 model Recurrence {
-  id            String         @id @default(cuid())
+  id            String           @id @default(cuid())
   userId        String
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   type          EntryType
   amountCents   Int
-  description   String         @default("")
-  startDate     DateTime       @db.Date
+  description   String           @default("")
+  startDate     DateTime         @db.Date
   intervalCount Int
   intervalUnit  RecurrenceUnit
-  endDate       DateTime?      @db.Date
+  endDate       DateTime?        @db.Date
+  // Day of the month aimed for when startDate fell short of it (a split at a short month, ADR 0002).
+  anchorDay     Int?
   entries       Entry[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  skips         RecurrenceSkip[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   @@index([userId])
   @@map("recurrence")
+}
+
+// An occurrence the person deleted on its own ("só esta"): the rule keeps going, but this date is skipped.
+model RecurrenceSkip {
+  id             String     @id @default(cuid())
+  recurrenceId   String
+  recurrence     Recurrence @relation(fields: [recurrenceId], references: [id], onDelete: Cascade)
+  occurrenceDate DateTime   @db.Date
+  createdAt      DateTime   @default(now())
+
+  @@unique([recurrenceId, occurrenceDate])
+  @@map("recurrence_skip")
 }
 
 // Configuração: one row per user, created on first save. Null means "use the default".

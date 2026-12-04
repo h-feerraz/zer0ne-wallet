@@ -6,8 +6,16 @@ Gerar sob demanda evita um processo que crie lançamentos todo dia, que a Vercel
 
 Excluir a regra inteira apaga a regra e as ocorrências ainda calculadas, mas mantém os lançamentos já confirmados, porque o dinheiro de fato se moveu.
 
-Excluir a regra também apaga as exceções dela e as ocorrências previstas que já tenham lançamento próprio (as de "editar só este"). Por ora só existem lançamentos confirmados ligados, e um lançamento ligado não pode ser excluído sozinho, porque a ocorrência calculada voltaria como atrasada.
+Excluir a regra também apaga as exceções dela e as ocorrências previstas que já tenham lançamento próprio (as de "editar só este"). Um lançamento ligado e confirmado não pode ser excluído sozinho, porque o dinheiro se moveu e a ocorrência calculada voltaria como atrasada; um ligado e previsto é excluído com "excluir só esta", que o troca por uma exceção.
 
 Uma recorrência paga no cartão (#13) ganhará na regra um campo opcional de cartão. Nesse caso a ocorrência gera uma compra no cartão, que cai na fatura, e não um lançamento; `OccurrenceEntry` serve só às regras de entrada, saída e economia.
 
 Para não encher o dia de hoje de atrasados, uma regra nova que começaria com mais de 400 ocorrências antes de hoje é recusada.
+
+## Editar por escopo (#10)
+
+- **Só esta**: cria o lançamento ligado (previsto, com a data e os valores novos) ou, se a ocorrência já tem um, edita esse. Uma ocorrência excluída (exceção) não pode ser editada.
+- **Esta e as seguintes**: a regra termina no dia anterior e nasce outra a partir da ocorrência, com os valores novos e a mesma repetição e data final. Os lançamentos ligados e as exceções dessa data em diante passam para a regra nova; os previstos recebem os valores novos (mantendo a própria data, mesmo que tenham sido editados em "só esta"), e os confirmados mantêm seus valores. Se for a primeira ocorrência, não sobra nada antes: a própria regra é alterada, sem criar outra. Numa regra mensal ou anual, a regra nova guarda o dia âncora (`anchorDay`) da original: dividir uma regra do dia 31 em 28/02 continua gerando 31/03, 30/04, e os lançamentos ligados a essas datas continuam batendo com as ocorrências.
+- **Todas**: altera tipo, valor e descrição da regra e de todos os lançamentos ligados, os confirmados também, sem mexer nas datas. Antes disso o aviso mostra quantos confirmados mudam e quanto o saldo muda (`allEditImpact`, função pura). O aviso vem do servidor: o formulário volta com a contagem e o impacto que a pessoa viu, e se a edição mudou os números o aviso aparece de novo. Um confirmado já igual ao novo valor não conta.
+- A data do formulário só vale para "só esta"; nos outros escopos a data de cada ocorrência vem da regra.
+- Excluir "só esta" cria a exceção; só um lançamento previsto pode ser trocado por ela.
