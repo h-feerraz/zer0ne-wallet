@@ -1,7 +1,8 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../generated/prisma/client'
+import { appDatabaseUrl } from './database-url'
 
-export function createDbClient(connectionString = process.env.DATABASE_URL) {
+export function createDbClient(connectionString = appDatabaseUrl()) {
   // Serverless functions each hold their own pool; keep it small so Supabase's pooler is not exhausted.
   const max = process.env.VERCEL ? 1 : 10
   return new PrismaClient({ adapter: new PrismaPg({ connectionString, max }) })
