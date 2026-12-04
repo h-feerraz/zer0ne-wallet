@@ -74,9 +74,10 @@ export async function editFollowing(db: PrismaClient, userId: string, input: Key
     const rule = await findRule(tx, userId, input.recurrenceId, input.occurrenceDate)
     if (!rule) return null
     const { ended, next } = splitFrom(rule, input.occurrenceDate, input)
+    const { type, amountCents, description } = next
     if (!ended) {
-      // Nothing earlier is left: the rule itself takes the new values.
-      const { type, amountCents, description } = next
+      // Nothing earlier is left: the rule itself takes the new values, and so do its planned entries.
+      await tx.entry.updateMany({ where: { userId, recurrenceId: rule.id, status: 'planned' }, data: { type, amountCents, description } })
       return toRecord(await tx.recurrence.update({ where: { id: rule.id }, data: { type, amountCents, description } }))
     }
     await tx.recurrence.update({ where: { id: rule.id }, data: { endDate: asDate(ended.endDate!) } })
@@ -90,11 +91,15 @@ export async function editFollowing(db: PrismaClient, userId: string, input: Key
         intervalCount: next.every.count,
         intervalUnit: next.every.unit,
         endDate: next.endDate ? asDate(next.endDate) : null,
+        anchorDay: next.anchorDay,
       },
     })
     const from = { gte: asDate(input.occurrenceDate) }
     await tx.entry.updateMany({ where: { recurrenceId: rule.id, occurrenceDate: from }, data: { recurrenceId: created.id } })
     await tx.recurrenceSkip.updateMany({ where: { recurrenceId: rule.id, occurrenceDate: from }, data: { recurrenceId: created.id } })
+    // "This one and the following" overrides earlier "only this" edits from here on, keeping their dates.
+    // Confirmed entries keep the values that really happened.
+    await tx.entry.updateMany({ where: { userId, recurrenceId: created.id, status: 'planned' }, data: { type, amountCents, description } })
     return toRecord(created)
   })
 }

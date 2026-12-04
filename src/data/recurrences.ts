@@ -16,6 +16,7 @@ export const toRecord = (row: {
   intervalCount: number
   intervalUnit: RecurrenceRecord['every']['unit']
   endDate: Date | null
+  anchorDay: number | null
 }): RecurrenceRecord => ({
   id: row.id,
   type: row.type,
@@ -24,6 +25,7 @@ export const toRecord = (row: {
   startDate: row.startDate.toISOString().slice(0, 10),
   every: { count: row.intervalCount, unit: row.intervalUnit },
   endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
+  anchorDay: row.anchorDay,
 })
 
 export const asDate = (day: string) => new Date(`${day}T00:00:00Z`)

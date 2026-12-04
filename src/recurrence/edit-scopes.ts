@@ -30,11 +30,15 @@ export function onlyThis(rule: Pick<RecurrenceRecord, 'id'>, occurrenceDate: str
  * so there is no rule to end (`ended` is null) and the old rule is simply replaced.
  */
 export function splitFrom(rule: RecurrenceRecord, occurrenceDate: string, changes: RecurrenceChanges) {
+  const monthly = rule.every.unit === 'month' || rule.every.unit === 'year'
   const next = {
     ...changes,
     startDate: occurrenceDate,
     every: rule.every,
     endDate: rule.endDate,
+    // The occurrence may be a day cut short (28 Feb of a rule on the 31st): the new rule keeps aiming
+    // for the original day, so the later occurrences, and the entries linked to them, stay the same.
+    anchorDay: monthly ? (rule.anchorDay ?? +rule.startDate.slice(8, 10)) : null,
   }
   const ended = occurrenceDate <= rule.startDate ? null : { ...rule, endDate: addDays(occurrenceDate, -1) }
   return { ended, next }

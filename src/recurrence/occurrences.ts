@@ -8,6 +8,11 @@ export type RecurrenceRule = {
   every: { count: number; unit: RecurrenceUnit }
   /** The last day an occurrence may fall on (inclusive), or null for no end. */
   endDate: string | null
+  /**
+   * Day of the month that monthly and yearly occurrences aim for, when the start date falls short of
+   * it: a rule split at 28 February keeps coming back to the 31st. Null or absent: the start date's day.
+   */
+  anchorDay?: number | null
 }
 
 // The dates of a rule inside the window [from, to). Occurrences are always counted from the start
@@ -20,7 +25,7 @@ export function occurrences(rule: RecurrenceRule, from: string, to: string): str
   const dateOf =
     unit === 'day' || unit === 'week'
       ? (k: number) => addDays(rule.startDate, k * count * (unit === 'week' ? 7 : 1))
-      : (k: number) => addMonths(rule.startDate, k * count * (unit === 'year' ? 12 : 1))
+      : (k: number) => addMonths(rule.startDate, k * count * (unit === 'year' ? 12 : 1), rule.anchorDay ?? undefined)
 
   // Jump close to the window instead of walking from the start date.
   const first =

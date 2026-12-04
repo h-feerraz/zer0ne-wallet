@@ -135,6 +135,8 @@ model Recurrence {
   intervalCount Int
   intervalUnit  RecurrenceUnit
   endDate       DateTime?        @db.Date
+  // Day of the month aimed for when startDate fell short of it (a split at a short month, ADR 0002).
+  anchorDay     Int?
   entries       Entry[]
   skips         RecurrenceSkip[]
   createdAt     DateTime         @default(now())

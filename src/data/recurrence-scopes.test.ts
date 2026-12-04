@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { occurrences } from '../recurrence/occurrences'
 import { createLocalTestDb } from '../test/local-db'
 import { listEntries } from './entries'
 import { confirmOccurrence, createRecurrence, deleteRecurrence, listRecurrences } from './recurrences'
@@ -137,6 +138,30 @@ describe('this one and the following', () => {
     ])
     expect(entries.find((e) => e.id === march!.id)?.amountCents).toBe(100_000) // confirmed ones keep their values
     expect(await listSkips(db, userA)).toEqual([{ recurrenceId: next!.id, occurrenceDate: '2027-05-05' }])
+  })
+
+  it('gives this and the later planned entries the new values, keeping their dates; confirmed ones keep theirs', async () => {
+    const rule = await createRecurrence(db, userA, rent)
+    await confirm(rule.id, '2027-03-05')
+    await editOnlyThis(db, userA, { recurrenceId: rule.id, occurrenceDate: '2027-04-05', type: 'expense', amountCents: 90_000, description: 'Aluguel', date: '2027-04-09' })
+
+    await editFollowing(db, userA, { recurrenceId: rule.id, occurrenceDate: '2027-03-05', ...changes })
+
+    const entries = await listEntries(db, userA)
+    expect(entries.find((e) => e.occurrenceDate === '2027-04-05')).toMatchObject({ ...changes, date: '2027-04-09', status: 'planned' })
+    expect(entries.find((e) => e.occurrenceDate === '2027-03-05')).toMatchObject({ amountCents: 100_000, status: 'confirmed' })
+  })
+
+  it('splitting a rule on the 31st in February keeps the 31st, so a later link still matches its occurrence', async () => {
+    const rule = await createRecurrence(db, userA, { ...rent, startDate: '2027-01-31' })
+    await editOnlyThis(db, userA, { recurrenceId: rule.id, occurrenceDate: '2027-03-31', type: 'expense', amountCents: 100_000, description: 'Aluguel', date: '2027-03-31' })
+
+    const next = await editFollowing(db, userA, { recurrenceId: rule.id, occurrenceDate: '2027-02-28', ...changes })
+
+    const [, saved] = await listRecurrences(db, userA)
+    expect(saved).toEqual(next)
+    expect(occurrences(saved, '2027-02-01', '2027-05-01')).toEqual(['2027-02-28', '2027-03-31', '2027-04-30'])
+    expect(await listEntries(db, userA)).toMatchObject([{ occurrenceDate: '2027-03-31', recurrenceId: next!.id }])
   })
 
   it('edits the rule in place when this is the first occurrence', async () => {

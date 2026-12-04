@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { projectBalances } from '../projection/projected-balance'
 import { allEditImpact, editAll, onlyThis, splitFrom } from './edit-scopes'
 import { expandRecurrences, type RecurrenceRecord } from './expand'
+import { occurrences } from './occurrences'
 
 // Seam 1: the three ways to edit an occurrence, seen through the projection.
 // Amounts are integer cents; dates are 'YYYY-MM-DD'.
@@ -43,7 +44,7 @@ describe('this one and the following', () => {
     const { ended, next } = splitFrom(rent, '2027-03-05', changes)
 
     expect(ended).toEqual({ ...rent, endDate: '2027-03-04' })
-    expect(next).toEqual({ ...changes, startDate: '2027-03-05', every: rent.every, endDate: null })
+    expect(next).toEqual({ ...changes, startDate: '2027-03-05', every: rent.every, endDate: null, anchorDay: 5 })
   })
 
   it('keeps the earlier occurrences as they were and changes this one and the later ones', () => {
@@ -68,6 +69,30 @@ describe('this one and the following', () => {
 
     expect(ended).toBeNull()
     expect(next.startDate).toBe('2027-01-05')
+  })
+})
+
+describe('this one and the following, at a month that cuts the day short', () => {
+  it('keeps the day of the month: a rule on the 31st split in February comes back to the 31st', () => {
+    const on31: RecurrenceRecord = { ...rent, startDate: '2027-01-31' }
+    const { next } = splitFrom(on31, '2027-02-28', changes)
+
+    expect(occurrences(next, '2027-02-01', '2027-06-01')).toEqual(['2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31'])
+  })
+
+  it('keeps 29 February for a yearly rule split in a common year', () => {
+    const leap: RecurrenceRecord = { ...rent, startDate: '2028-02-29', every: { count: 1, unit: 'year' } }
+    const { next } = splitFrom(leap, '2029-02-28', changes)
+
+    expect(occurrences(next, '2029-01-01', '2033-01-01')).toEqual(['2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29'])
+  })
+
+  it('carries the day on through a second split', () => {
+    const on31: RecurrenceRecord = { ...rent, startDate: '2027-01-31' }
+    const first = { ...splitFrom(on31, '2027-02-28', changes).next, id: 'r2' }
+    const { next } = splitFrom(first, '2027-04-30', changes)
+
+    expect(occurrences(next, '2027-04-01', '2027-07-01')).toEqual(['2027-04-30', '2027-05-31', '2027-06-30'])
   })
 })
 
