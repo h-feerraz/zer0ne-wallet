@@ -20,7 +20,7 @@ const asDate = (date: string) => new Date(`${date}T00:00:00Z`)
 
 const STATUS_LABEL: Record<DisplayStatus, string> = { planned: 'Previsto', confirmed: 'Confirmado', overdue: 'Atrasado' }
 const STATUS_STYLE: Record<DisplayStatus, string> = {
-  planned: 'text-zinc-500',
+  planned: 'text-muted-foreground',
   confirmed: 'text-green-700',
   overdue: 'font-medium text-red-600',
 }
@@ -35,7 +35,7 @@ function EntryRows({ entries, today, showDate = false }: { entries: WalletEntry[
           <li key={entry.id} data-testid='entry' data-status={status} className='flex items-center justify-between gap-2 text-sm'>
             <span className='flex min-w-0 flex-col'>
               <span className='truncate'>{entry.description || ENTRY_TYPE_LABELS[entry.type]}</span>
-              <span className='text-xs text-zinc-500'>
+              <span className='text-xs text-muted-foreground'>
                 {showDate || status === 'overdue' ? `${dayFormat.format(asDate(entry.date))} · ` : ''}
                 {ENTRY_TYPE_LABELS[entry.type]}
                 {entry.recurrenceId !== null && ' · Recorrente'} · <span className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</span>
@@ -57,7 +57,7 @@ function DailyRows({ daily }: { daily: WalletDay['daily'] }) {
   if (daily.source === 'planned') {
     if (daily.cents === 0) return null
     return (
-      <p data-testid='daily' data-source='planned' className='mb-3 flex justify-between px-3 text-sm text-zinc-500'>
+      <p data-testid='daily' data-source='planned' className='mb-3 flex justify-between px-3 text-sm text-muted-foreground'>
         <span>Diário previsto</span>
         <span>− {formatCents(daily.cents)}</span>
       </p>
@@ -98,7 +98,7 @@ function Day({ day, isToday, today }: { day: WalletDay; isToday: boolean; today:
               {isToday ? 'Hoje · ' : ''}
               {dayFormat.format(asDate(day.date))}
             </span>
-            <span className='text-xs text-zinc-500'>
+            <span className='text-xs text-muted-foreground'>
               {count === 0 ? 'Sem lançamentos' : count === 1 ? '1 lançamento' : `${count} lançamentos`}
               {overdue > 0 && (
                 <span className='text-red-600'> · {overdue === 1 ? '1 atrasado' : `${overdue} atrasados`}</span>
@@ -161,7 +161,7 @@ export function PastEntries({ entries, dailyExpenses, today }: { entries: Wallet
   return (
     <div className='mx-auto w-full max-w-md px-6'>
       <details className='group' data-testid='past-entries'>
-        <summary className='flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm text-zinc-500 [&::-webkit-details-marker]:hidden'>
+        <summary className='flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden'>
           <span>
             Antes de hoje · {counts.join(' · ')}
           </span>
@@ -174,7 +174,7 @@ export function PastEntries({ entries, dailyExpenses, today }: { entries: Wallet
               <li key={expense.id} data-testid='daily-expense' className='flex items-center justify-between gap-2 text-sm'>
                 <span className='flex min-w-0 flex-col'>
                   <span className='truncate'>{expense.description || 'Gasto do diário'}</span>
-                  <span className='text-xs text-zinc-500'>{dayFormat.format(asDate(expense.date))} · Gasto do diário</span>
+                  <span className='text-xs text-muted-foreground'>{dayFormat.format(asDate(expense.date))} · Gasto do diário</span>
                 </span>
                 <span className='ml-auto'>− {formatCents(expense.amountCents)}</span>
                 <DailyExpenseActions expense={expense} />

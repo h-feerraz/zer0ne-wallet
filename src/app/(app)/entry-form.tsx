@@ -84,14 +84,14 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
       ))}
       {withScope && (
         <fieldset className='flex flex-col gap-1.5 text-sm'>
-          <legend className='mb-1 text-zinc-500'>O que alterar</legend>
+          <legend className='mb-1 text-muted-foreground'>O que alterar</legend>
           {SCOPES.map(({ value, label }) => (
             <label key={value} className='flex items-center gap-1.5'>
               <input type='radio' name='scope' value={value} checked={scope === value} onChange={() => setScope(value)} />
               {label}
             </label>
           ))}
-          <p className='text-xs text-zinc-500'>A data só muda em “Só esta”.</p>
+          <p className='text-xs text-muted-foreground'>A data só muda em “Só esta”.</p>
         </fieldset>
       )}
       {fields === 'all' && (

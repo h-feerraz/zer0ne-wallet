@@ -8,19 +8,20 @@ async function Session({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm text-zinc-500 sm:px-6'>
-        <Link href='/' className='mr-auto font-medium text-zinc-900 dark:text-zinc-100'>
+      <a href='#conteudo' className='sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-3'>Ir para o conteúdo</a>
+      <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-3 text-sm text-muted-foreground sm:px-6'>
+        <Link href='/' className='mr-auto text-base font-bold tracking-tight text-primary'>
           zer0ne-wallet
         </Link>
         <span className='hidden max-w-52 truncate sm:inline'>{session.user.email}</span>
         <nav aria-label='Navegação principal' className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-          <Link href='/cards' className='underline-offset-4 hover:underline'>Cartões</Link>
-          <Link href='/recurrences' className='underline-offset-4 hover:underline'>Recorrências</Link>
-          <Link href='/settings' className='underline-offset-4 hover:underline'>Configurações</Link>
+          <Link href='/cards' className='rounded-md px-1 py-2 font-medium hover:text-primary hover:underline underline-offset-4'>Cartões</Link>
+          <Link href='/recurrences' className='rounded-md px-1 py-2 font-medium hover:text-primary hover:underline underline-offset-4'>Recorrências</Link>
+          <Link href='/settings' className='rounded-md px-1 py-2 font-medium hover:text-primary hover:underline underline-offset-4'>Configurações</Link>
           <SignOutButton />
         </nav>
       </header>
-      {children}
+      <div id='conteudo' tabIndex={-1} className='flex flex-1 flex-col'>{children}</div>
     </>
   )
 }

@@ -58,27 +58,27 @@ async function Entries({ today, search }: { today: string; search: Search }) {
 
   return (
     <>
-      <section className='flex flex-col items-center gap-1 px-6 pt-8 text-center'>
-        <h1 className='text-sm text-zinc-500'>Ainda pode gastar hoje</h1>
-        <p className='text-4xl font-semibold tracking-tight'>{formatCents(available.remainingCents)}</p>
-        <p className='text-sm text-zinc-500'>
+      <section className='mx-4 mt-6 flex flex-col items-center gap-2 wallet-hero rounded-3xl px-6 py-9 text-center shadow-sm sm:mx-auto sm:w-full sm:max-w-md'>
+        <h1 className='text-sm font-medium text-white/80'>Ainda pode gastar hoje</h1>
+        <p className='text-4xl font-semibold tracking-tight sm:text-5xl'>{formatCents(available.remainingCents)}</p>
+        <p className='text-sm text-white/80'>
           Gastou {formatCents(available.spentCents)} de {formatCents(available.dayCents)} · Diário previsto {formatCents(plannedDailyCents)}
         </p>
       </section>
       <section className='mx-auto grid w-full max-w-md grid-cols-2 gap-4 px-4 py-6 text-center'>
         <div>
-          <p className='text-sm text-zinc-500'>Saldo hoje</p>
+          <p className='text-sm text-muted-foreground'>Saldo hoje</p>
           <p data-testid='todays-balance' className='text-xl font-semibold tracking-tight sm:text-2xl'>
             <BalanceAmount cents={days[0].balance} color={days[0].color} />
           </p>
           {days[0].daily.cents > 0 && (
-            <p data-testid='todays-daily' className='text-xs text-zinc-500'>
+            <p data-testid='todays-daily' className='text-xs text-muted-foreground'>
               Já descontado: {days[0].daily.source === 'spent' ? 'gastos do diário de hoje' : 'diário previsto'} de {formatCents(days[0].daily.cents)}
             </p>
           )}
         </div>
         <div>
-          <p className='text-sm text-zinc-500'>Performance do mês</p>
+          <p className='text-sm text-muted-foreground'>Performance do mês</p>
           <p className='text-xl font-semibold tracking-tight sm:text-2xl'>{formatCents(performanceCents)}</p>
         </div>
       </section>
@@ -89,7 +89,7 @@ async function Entries({ today, search }: { today: string; search: Search }) {
         </p>
       )}
       {entries.length === 0 && dailyExpenses.length === 0 && (
-        <p className='px-6 pb-4 text-center text-sm text-zinc-500'>
+        <p className='px-6 pb-4 text-center text-sm text-muted-foreground'>
           Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
         </p>
       )}
@@ -111,7 +111,7 @@ async function Entries({ today, search }: { today: string; search: Search }) {
 export default function Home({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <main className='flex flex-1 flex-col'>
-      <Suspense fallback={<p className='py-8 text-center text-sm text-zinc-500'>Carregando…</p>}>
+      <Suspense fallback={<p className='py-8 text-center text-sm text-muted-foreground'>Carregando…</p>}>
         <EntriesWithToday searchParams={searchParams} />
       </Suspense>
     </main>

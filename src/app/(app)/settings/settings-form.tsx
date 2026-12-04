@@ -25,7 +25,7 @@ function Field({
       <label htmlFor={name} className='text-sm font-medium'>
         {label}
       </label>
-      <p id={`${name}-help`} className='text-sm text-zinc-500'>
+      <p id={`${name}-help`} className='text-sm text-muted-foreground'>
         {help}
       </p>
       <Input
