@@ -1,10 +1,11 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { formatCents } from '@/lib/money'
+import { formatCents, todayInSaoPaulo } from '@/lib/money'
 import type { BalanceColor } from '@/projection/balance-color'
 import { addDays, addMonths, daysBetween, parseDay } from '@/projection/calendar'
 import { BalanceAmount } from './balance-amount'
@@ -99,6 +100,28 @@ export function ProjectionViews({ days, today, history }: {
   today: string
   history: React.ReactNode
 }) {
+  const router = useRouter()
+  const lastRefresh = useRef(0)
+  useEffect(() => {
+    const checkDay = () => {
+      if (todayInSaoPaulo() !== today && Date.now() - lastRefresh.current >= 10_000) {
+        lastRefresh.current = Date.now()
+        router.refresh()
+      }
+    }
+    checkDay()
+    const interval = window.setInterval(checkDay, 10_000)
+    const resume = () => {
+      if (document.visibilityState === 'visible') checkDay()
+    }
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('focus', checkDay)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('focus', checkDay)
+    }
+  }, [router, today])
   const search = useSearchParams()
   const showList = search.get('view') === 'list'
   const selected = days.find((day) => day.date === search.get('day')) ?? days[0]
