@@ -76,7 +76,8 @@ export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurr
           ))}
         </fieldset>
       )}
-      <Input name='date' type='date' defaultValue={defaults.date} required aria-label='Data' />
+      {/* With withDaily the form registers something new and its default date is today: a gasto do diário cannot be after it. */}
+      <Input name='date' type='date' defaultValue={defaults.date} max={withDaily && type === 'daily' ? defaults.date : undefined} required aria-label='Data' />
       <Input name='amount' inputMode='decimal' defaultValue={defaults.amount} placeholder='Valor (R$)' required aria-label='Valor' />
       {fields === 'all' && (
         <Input name='description' defaultValue={defaults.description} placeholder='Descrição' aria-label='Descrição' />

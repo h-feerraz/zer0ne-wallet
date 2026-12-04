@@ -132,21 +132,42 @@ export function ProjectedList({ days, today }: { days: ProjectedDay<Entry, Daily
   )
 }
 
-// Confirmed entries dated before today count in today's balance but have no day in the List,
-// so they are kept reachable here, most recent first. Overdue ones are on today's day instead.
-export function PastEntries({ entries, today }: { entries: Entry[]; today: string }) {
-  if (entries.length === 0) return null
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+
+// Confirmed entries and gastos do diário dated before today count in today's balance but have no day
+// in the List, so they are kept reachable here, most recent first. Overdue entries are on today instead.
+export function PastEntries({ entries, dailyExpenses, today }: { entries: Entry[]; dailyExpenses: DailyExpense[]; today: string }) {
+  if (entries.length === 0 && dailyExpenses.length === 0) return null
   const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date))
+  const sortedDaily = [...dailyExpenses].sort((a, b) => b.date.localeCompare(a.date))
+  const counts = [
+    entries.length > 0 && plural(entries.length, 'lançamento', 'lançamentos'),
+    dailyExpenses.length > 0 && plural(dailyExpenses.length, 'gasto do diário', 'gastos do diário'),
+  ].filter(Boolean)
   return (
     <div className='mx-auto w-full max-w-md px-6'>
       <details className='group' data-testid='past-entries'>
         <summary className='flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm text-zinc-500 [&::-webkit-details-marker]:hidden'>
           <span>
-            Antes de hoje · {entries.length === 1 ? '1 lançamento' : `${entries.length} lançamentos`}
+            Antes de hoje · {counts.join(' · ')}
           </span>
           <Chevron />
         </summary>
-        <EntryRows entries={sorted} today={today} showDate />
+        {sorted.length > 0 && <EntryRows entries={sorted} today={today} showDate />}
+        {sortedDaily.length > 0 && (
+          <ul data-testid='past-daily' className='mb-3 flex flex-col gap-2 rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900'>
+            {sortedDaily.map((expense) => (
+              <li key={expense.id} data-testid='daily-expense' className='flex items-center justify-between gap-2 text-sm'>
+                <span className='flex min-w-0 flex-col'>
+                  <span className='truncate'>{expense.description || 'Gasto do diário'}</span>
+                  <span className='text-xs text-zinc-500'>{dayFormat.format(asDate(expense.date))} · Gasto do diário</span>
+                </span>
+                <span className='ml-auto'>− {formatCents(expense.amountCents)}</span>
+                <DailyExpenseActions expense={expense} />
+              </li>
+            ))}
+          </ul>
+        )}
       </details>
     </div>
   )

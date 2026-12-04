@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { DailyExpense } from '@/data/daily-expenses'
 import { formatCents } from '@/lib/money'
 import { deleteDailyExpenseAction } from './actions'
-import { DeleteForm } from './entry-actions'
+import { DeleteForm } from './delete-form'
 
 // Delete for one gasto do diário, e.g. one typed by mistake. It asks first, like an entry.
 export function DailyExpenseActions({ expense }: { expense: DailyExpense }) {
