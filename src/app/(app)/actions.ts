@@ -94,7 +94,7 @@ async function createCardPurchaseFromForm(previous: EntryFormState, form: FormDa
   const description = String(form.get('description') ?? '').trim()
   return save(previous,
     () => createCardPurchase(db, userId, cardId, { ...dateAndAmount, description, installments }, repeat ?? undefined),
-    'Selecione um cartão cadastrado.',
+    'Confira o cartão e as datas. Compras não podem ser adicionadas a uma fatura já confirmada.',
   )
 }
 

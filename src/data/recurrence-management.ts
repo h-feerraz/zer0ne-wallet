@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../generated/prisma/client'
+import { purchaseInstallments } from '../card/statements'
 import { addDays } from '../projection/calendar'
 import { MAX_PAST_OCCURRENCES, occurrences, pastOccurrenceCount, type RecurrenceRule } from '../recurrence/occurrences'
 import { retainSettledPurchases } from './card-recurrence'
@@ -13,10 +14,22 @@ function produces(rule: RecurrenceRule, date: Date): boolean {
 }
 
 export async function restoreOccurrence(db: PrismaClient, userId: string, key: OccurrenceKey): Promise<boolean> {
-  const { count } = await db.recurrenceSkip.deleteMany({
-    where: { recurrenceId: key.recurrenceId, occurrenceDate: asDate(key.occurrenceDate), recurrence: { userId } },
-  })
-  return count > 0
+  return db.$transaction(async (tx) => {
+    const rule = await tx.cardRecurrence.findFirst({
+      where: { recurrenceId: key.recurrenceId, recurrence: { userId }, card: { userId } },
+      include: { recurrence: true, card: { include: { payments: true } } },
+    })
+    if (rule) {
+      const paid = new Set(rule.card.payments.map((payment) => payment.dueDate.toISOString().slice(0, 10)))
+      const purchase = { id: '', date: key.occurrenceDate, description: '', amountCents: rule.recurrence.amountCents,
+        installments: rule.installments, closingDay: rule.closingDay, dueDay: rule.dueDay }
+      if (purchaseInstallments(purchase).some((item) => paid.has(item.dueDate))) return false
+    }
+    const { count } = await tx.recurrenceSkip.deleteMany({
+      where: { recurrenceId: key.recurrenceId, occurrenceDate: asDate(key.occurrenceDate), recurrence: { userId } },
+    })
+    return count > 0
+  }, { isolationLevel: 'Serializable' })
 }
 
 export async function updateRepetition(
@@ -45,17 +58,27 @@ export async function updateRepetition(
       await tx.recurrenceSkip.deleteMany({ where: { recurrenceId: id, id: { in: removedSkips.map((skip) => skip.id) } } })
     }
     if (row.cardRule) {
-      await retainSettledPurchases(tx, userId, id)
+      const paid = new Set((await tx.statementPayment.findMany({ where: { cardId: row.cardRule.cardId } }))
+        .map((payment) => payment.dueDate.toISOString().slice(0, 10)))
+      const lastPaid = [...paid].sort().at(-1)
+      if (lastPaid) {
+        const originalDates = new Set(occurrences(original, original.startDate, addDays(lastPaid, 1)))
+        const newDates = occurrences(next, next.startDate, addDays(lastPaid, 1))
+        const added = newDates.filter((date) => !originalDates.has(date))
+        if (added.some((date) => purchaseInstallments({
+          id: '', date, description: '', amountCents: row.amountCents, installments: row.cardRule!.installments,
+          closingDay: row.cardRule!.closingDay, dueDay: row.cardRule!.dueDay,
+        }).some((item) => paid.has(item.dueDate)))) return false
+      }
+      const held = await retainSettledPurchases(tx, userId, id)
       const overrides = await tx.cardPurchase.findMany({ where: { recurrenceId: id }, select: { id: true, occurrenceDate: true } })
       const removed = overrides.filter((item) => item.occurrenceDate && !produces(next, item.occurrenceDate))
-      // A manually posted card purchase may already be part of one or more paid installments.
-      // Keep it as its own purchase once its date leaves the pattern.
-      if (removed.length > 0) {
-        await tx.cardPurchase.updateMany({
-          where: { recurrenceId: id, id: { in: removed.map((purchase) => purchase.id) } },
-          data: { recurrenceId: null, occurrenceDate: null },
-        })
-      }
+      const removedIds = removed.map((purchase) => purchase.id)
+      await tx.cardPurchase.deleteMany({ where: { recurrenceId: id, id: { in: removedIds, notIn: held } } })
+      await tx.cardPurchase.updateMany({
+        where: { recurrenceId: id, id: { in: removedIds.filter((purchaseId) => held.includes(purchaseId)) } },
+        data: { recurrenceId: null, occurrenceDate: null },
+      })
     }
     await tx.recurrence.update({
       where: { id, userId },

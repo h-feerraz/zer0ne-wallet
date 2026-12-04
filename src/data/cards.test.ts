@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, it } from 'vitest'
 import { editCardOccurrence } from './card-recurrence'
+import { updateRepetition } from './recurrence-management'
 import { createLocalTestDb } from '../test/local-db'
 import { archiveCard, confirmStatement, createCard, createCardPurchase, listCards, listStatements, undoStatementCheck, updateCard } from './cards'
 
@@ -92,4 +93,21 @@ it('ends automatic purchases from tomorrow when removing a card', async () => {
   })
   await archiveCard(db, 'a', card.id, '2026-12-04')
   expect((await listStatements(db, 'a', '2027-03-01')).map((row) => row.dueDate)).toEqual(['2026-12-20'])
+})
+
+it('refuses a retroactive installment in a paid statement', async () => {
+  const card = await createCard(db, 'a', schedule)
+  await createCardPurchase(db, 'a', card.id, purchase)
+  await confirmStatement(db, 'a', card.id, '2026-12-20', { date: '2026-12-20', amountCents: 5000 })
+  expect(await createCardPurchase(db, 'a', card.id, purchase)).toBe(false)
+  expect(await createCardPurchase(db, 'a', card.id, purchase, { every: { count: 1, unit: 'month' }, endDate: null })).toBe(false)
+})
+
+it('removes a customized unpaid occurrence outside the revised cadence', async () => {
+  const card = await createCard(db, 'a', schedule)
+  await createCardPurchase(db, 'a', card.id, { ...purchase, installments: 1 }, { every: { count: 1, unit: 'month' }, endDate: '2027-01-11' })
+  const source = (await listStatements(db, 'a', '2027-03-01'))[1].installments[0].recurrence!
+  await editCardOccurrence(db, 'a', 'this', { recurrenceId: source.id, occurrenceDate: source.date, date: source.date, amountCents: 12000, description: 'Editada' })
+  expect(await updateRepetition(db, 'a', source.id, { every: { count: 2, unit: 'month' }, endDate: '2027-01-11' }, '2026-11-11')).toBe(true)
+  expect((await listStatements(db, 'a', '2027-03-01')).map((s) => s.amountCents)).toEqual([10000, 10000])
 })

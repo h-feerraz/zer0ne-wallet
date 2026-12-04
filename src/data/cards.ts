@@ -1,4 +1,4 @@
-import { buildCardStatements, type CardPurchase, type CardSchedule, type CardStatement } from '../card/statements'
+import { purchaseInstallments, buildCardStatements, type CardPurchase, type CardSchedule, type CardStatement } from '../card/statements'
 import { Prisma, type PrismaClient } from '../generated/prisma/client'
 import { addDays } from '../projection/calendar'
 import { occurrences } from '../recurrence/occurrences'
@@ -43,6 +43,16 @@ export async function createCardPurchase(
     const card = await tx.card.findFirst({ where: { id: cardId, userId, archivedOn: null }, select: cardFields })
     if (!card) return false
     const { date, description, amountCents, installments } = purchase
+    const payments = await tx.statementPayment.findMany({ where: { cardId }, select: { dueDate: true } })
+    const paid = new Set(payments.map((payment) => day(payment.dueDate)))
+    const lastPaid = [...paid].sort().at(-1)
+    if (lastPaid) {
+      const dates = repeat
+        ? occurrences({ startDate: date, ...repeat }, date, addDays(lastPaid, 1))
+        : [date]
+      if (dates.some((purchaseDate) => purchaseInstallments({ ...purchase, ...card, id: '', date: purchaseDate })
+        .some((item) => paid.has(item.dueDate)))) return false
+    }
     const schedule = { closingDay: card.closingDay, dueDay: card.dueDay, installments }
     if (repeat) {
       await tx.recurrence.create({
@@ -56,7 +66,7 @@ export async function createCardPurchase(
       await tx.cardPurchase.create({ data: { ...schedule, cardId, date: asDate(date), description, amountCents } })
     }
     return true
-  })
+  }, { isolationLevel: 'Serializable' })
 }
 
 async function readStatements(db: StatementDb, userId: string, end: string, cardId?: string): Promise<CardStatement[]> {
