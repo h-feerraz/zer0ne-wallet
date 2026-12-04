@@ -1,17 +1,30 @@
 import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { requireUser } from '@/auth/require-user'
-import { listEntries } from '@/data/entries'
+import { listEntries, type Entry } from '@/data/entries'
+import { listRecurrences } from '@/data/recurrences'
 import { db } from '@/lib/db'
 import { formatCents, todayInSaoPaulo } from '@/lib/money'
-import { projectBalances } from '@/projection/projected-balance'
-import { todaysBalance } from '@/projection/todays-balance'
+import { projectBalances, projectionEnd } from '@/projection/projected-balance'
+import { expandRecurrences } from '@/recurrence/expand'
 import { NewEntryButton } from './new-entry-button'
 import { PastEntries, ProjectedList } from './projected-list'
 
 async function Entries({ today }: { today: string }) {
-  const entries = await listEntries(db, await requireUser())
-  const balance = todaysBalance(entries, today)
+  const userId = await requireUser()
+  const [saved, rules] = await Promise.all([listEntries(db, userId), listRecurrences(db, userId)])
+  // Occurrences are calculated here (ADR 0002) and projected like any other entry, so the balance
+  // at the top and the List come from one calculation.
+  const entries: Entry[] = [
+    ...saved,
+    ...expandRecurrences(
+      rules,
+      saved.filter((entry): entry is Entry & { recurrenceId: string; occurrenceDate: string } => entry.recurrenceId !== null && entry.occurrenceDate !== null),
+      projectionEnd(today),
+    ),
+  ]
+  const days = projectBalances(entries, today)
+  const balance = days[0].balance
 
   return (
     <>
@@ -30,7 +43,7 @@ async function Entries({ today }: { today: string }) {
         </p>
       )}
       <PastEntries entries={entries.filter((entry) => entry.date < today && entry.status === 'confirmed')} today={today} />
-      <ProjectedList days={projectBalances(entries, today)} today={today} />
+      <ProjectedList days={days} today={today} />
       <NewEntryButton today={today} />
     </>
   )

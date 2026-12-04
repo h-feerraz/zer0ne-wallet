@@ -28,7 +28,8 @@ function EntryRows({ entries, today, showDate = false }: { entries: Entry[]; tod
               <span className='truncate'>{entry.description || ENTRY_TYPE_LABELS[entry.type]}</span>
               <span className='text-xs text-zinc-500'>
                 {showDate || status === 'overdue' ? `${dayFormat.format(asDate(entry.date))} · ` : ''}
-                {ENTRY_TYPE_LABELS[entry.type]} · <span className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</span>
+                {ENTRY_TYPE_LABELS[entry.type]}
+                {entry.recurrenceId !== null && ' · Recorrente'} · <span className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</span>
               </span>
             </span>
             <span className={entry.type === 'income' ? 'ml-auto text-green-700' : 'ml-auto'}>

@@ -1,8 +1,9 @@
 'use client'
 
-import { useActionState } from 'react'
+import { startTransition, useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ENTRY_TYPES, ENTRY_TYPE_LABELS, type EntryType } from '@/entries/entry-types'
 import type { EntryFormState } from './actions'
 
@@ -20,12 +21,16 @@ type Props = {
   defaults: EntryFormDefaults
   /** 'all' also asks for type and description; 'check' asks only for the real date and amount. */
   fields?: 'all' | 'check'
+  /** Extra values sent with the form, such as the occurrence being checked. */
+  hidden?: Record<string, string>
+  /** Shows "repeat every N ..." with an optional end date (creating only). */
+  withRecurrence?: boolean
   submitLabel: string
   onSaved: () => void
 }
 
 // Lives inside a dialog, so closing the dialog discards its state, error included.
-export function EntryForm({ action, defaults, fields = 'all', submitLabel, onSaved }: Props) {
+export function EntryForm({ action, defaults, fields = 'all', hidden, withRecurrence = false, submitLabel, onSaved }: Props) {
   const [state, formAction, pending] = useActionState(
     async (previous: EntryFormState, form: FormData) => {
       const next = await action(previous, form)
@@ -36,8 +41,20 @@ export function EntryForm({ action, defaults, fields = 'all', submitLabel, onSav
   )
 
   return (
-    <form action={formAction} className='flex flex-col gap-4'>
+    // Submitting through onSubmit, not the form's action prop, keeps what was typed after an error:
+    // React 19 clears a form submitted through its action prop.
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        startTransition(() => formAction(form))
+      }}
+      className='flex flex-col gap-4'
+    >
       {defaults.id && <input type='hidden' name='id' value={defaults.id} />}
+      {Object.entries(hidden ?? {}).map(([name, value]) => (
+        <input key={name} type='hidden' name={name} value={value} />
+      ))}
       {fields === 'all' && (
         <fieldset className='flex gap-4 text-sm'>
           <legend className='sr-only'>Tipo</legend>
@@ -53,6 +70,25 @@ export function EntryForm({ action, defaults, fields = 'all', submitLabel, onSav
       <Input name='amount' inputMode='decimal' defaultValue={defaults.amount} placeholder='Valor (R$)' required aria-label='Valor' />
       {fields === 'all' && (
         <Input name='description' defaultValue={defaults.description} placeholder='Descrição' aria-label='Descrição' />
+      )}
+      {withRecurrence && (
+        <fieldset className='flex flex-col gap-2 text-sm'>
+          <legend className='mb-1 text-zinc-500'>Repetir (deixe em branco para não repetir)</legend>
+          <div className='flex items-center gap-2'>
+            <span>A cada</span>
+            <Input name='every' inputMode='numeric' placeholder='—' className='w-16' aria-label='Repetir a cada' />
+            <NativeSelect name='unit' defaultValue='month' aria-label='Unidade da repetição'>
+              <NativeSelectOption value='day'>dias</NativeSelectOption>
+              <NativeSelectOption value='week'>semanas</NativeSelectOption>
+              <NativeSelectOption value='month'>meses</NativeSelectOption>
+              <NativeSelectOption value='year'>anos</NativeSelectOption>
+            </NativeSelect>
+          </div>
+          <label className='flex items-center gap-2'>
+            <span className='shrink-0'>Até</span>
+            <Input name='endDate' type='date' aria-label='Data final (opcional)' />
+          </label>
+        </fieldset>
       )}
       {state.error && (
         <p role='alert' className='text-sm text-red-600'>
