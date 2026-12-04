@@ -29,8 +29,8 @@ async function Entries({ today }: { today: string }) {
           Nenhum lançamento ainda. Registre o dinheiro que você tem hoje como uma entrada.
         </p>
       )}
-      <PastEntries entries={entries.filter((entry) => entry.date < today)} />
-      <ProjectedList days={projectBalances(entries, today)} />
+      <PastEntries entries={entries.filter((entry) => entry.date < today && entry.status === 'confirmed')} today={today} />
+      <ProjectedList days={projectBalances(entries, today)} today={today} />
       <NewEntryButton today={today} />
     </>
   )
