@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, it } from 'vitest'
-import { editCardOccurrence } from './card-recurrence'
-import { updateRepetition } from './recurrence-management'
+import { editCardOccurrence, skipCardOccurrence } from './card-recurrence'
+import { listManagedRecurrences, updateRepetition } from './recurrence-management'
 import { createLocalTestDb } from '../test/local-db'
 import { archiveCard, confirmStatement, createCard, createCardPurchase, listCards, listStatements, undoStatementCheck, updateCard } from './cards'
 
@@ -110,4 +110,18 @@ it('removes a customized unpaid occurrence outside the revised cadence', async (
   await editCardOccurrence(db, 'a', 'this', { recurrenceId: source.id, occurrenceDate: source.date, date: source.date, amountCents: 12000, description: 'Editada' })
   expect(await updateRepetition(db, 'a', source.id, { every: { count: 2, unit: 'month' }, endDate: '2027-01-11' }, '2026-11-11')).toBe(true)
   expect((await listStatements(db, 'a', '2027-03-01')).map((s) => s.amountCents)).toEqual([10000, 10000])
+})
+
+it('keeps the rule, skipped occurrences, and projected statements when a cadence change conflicts with a paid statement', async () => {
+  const card = await createCard(db, 'a', schedule)
+  await createCardPurchase(db, 'a', card.id, { ...purchase, installments: 1 }, { every: { count: 2, unit: 'month' }, endDate: null })
+  const source = (await listStatements(db, 'a', '2027-05-01'))[0].installments[0].recurrence!
+  await skipCardOccurrence(db, 'a', { recurrenceId: source.id, occurrenceDate: '2027-01-11' })
+  await createCardPurchase(db, 'a', card.id, { ...purchase, date: '2027-02-11', installments: 1 })
+  await confirmStatement(db, 'a', card.id, '2027-03-20', { date: '2027-03-20', amountCents: 10000 })
+  const beforeRules = await listManagedRecurrences(db, 'a')
+  const beforeStatements = await listStatements(db, 'a', '2027-06-01')
+  expect(await updateRepetition(db, 'a', source.id, { every: { count: 3, unit: 'month' }, endDate: null }, '2026-11-11')).toBe(false)
+  expect(await listManagedRecurrences(db, 'a')).toEqual(beforeRules)
+  expect(await listStatements(db, 'a', '2027-06-01')).toEqual(beforeStatements)
 })

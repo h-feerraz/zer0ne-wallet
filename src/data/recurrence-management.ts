@@ -47,16 +47,6 @@ export async function updateRepetition(
     const overdue = pastOccurrenceCount(next, today)
     if (overdue > MAX_PAST_OCCURRENCES && overdue > pastOccurrenceCount(original, today)) return false
 
-    const removedEntries = row.entries.filter((entry) => entry.occurrenceDate && !produces(next, entry.occurrenceDate))
-    const removedSkips = row.skips.filter((skip) => !produces(next, skip.occurrenceDate))
-    if (removedEntries.length > 0) {
-      const where = { userId, recurrenceId: id, id: { in: removedEntries.map((entry) => entry.id) } }
-      await tx.entry.deleteMany({ where: { ...where, status: 'planned' } })
-      await tx.entry.updateMany({ where: { ...where, status: 'confirmed' }, data: { recurrenceId: null, occurrenceDate: null } })
-    }
-    if (removedSkips.length > 0) {
-      await tx.recurrenceSkip.deleteMany({ where: { recurrenceId: id, id: { in: removedSkips.map((skip) => skip.id) } } })
-    }
     if (row.cardRule) {
       const paid = new Set((await tx.statementPayment.findMany({ where: { cardId: row.cardRule.cardId } }))
         .map((payment) => payment.dueDate.toISOString().slice(0, 10)))
@@ -70,6 +60,18 @@ export async function updateRepetition(
           closingDay: row.cardRule!.closingDay, dueDay: row.cardRule!.dueDay,
         }).some((item) => paid.has(item.dueDate)))) return false
       }
+    }
+    const removedEntries = row.entries.filter((entry) => entry.occurrenceDate && !produces(next, entry.occurrenceDate))
+    const removedSkips = row.skips.filter((skip) => !produces(next, skip.occurrenceDate))
+    if (removedEntries.length > 0) {
+      const where = { userId, recurrenceId: id, id: { in: removedEntries.map((entry) => entry.id) } }
+      await tx.entry.deleteMany({ where: { ...where, status: 'planned' } })
+      await tx.entry.updateMany({ where: { ...where, status: 'confirmed' }, data: { recurrenceId: null, occurrenceDate: null } })
+    }
+    if (removedSkips.length > 0) {
+      await tx.recurrenceSkip.deleteMany({ where: { recurrenceId: id, id: { in: removedSkips.map((skip) => skip.id) } } })
+    }
+    if (row.cardRule) {
       const held = await retainSettledPurchases(tx, userId, id)
       const overrides = await tx.cardPurchase.findMany({ where: { recurrenceId: id }, select: { id: true, occurrenceDate: true } })
       const removed = overrides.filter((item) => item.occurrenceDate && !produces(next, item.occurrenceDate))
