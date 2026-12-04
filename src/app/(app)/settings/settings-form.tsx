@@ -22,14 +22,18 @@ export function SettingsForm({ attentionThreshold }: { attentionThreshold: strin
         inputMode='decimal'
         defaultValue={attentionThreshold}
         placeholder='Padrão'
-        aria-describedby='attentionThreshold-help'
+        aria-describedby={state.error ? 'attentionThreshold-help attentionThreshold-error' : 'attentionThreshold-help'}
+        aria-invalid={state.error ? true : undefined}
       />
       {state.error && (
-        <p role='alert' className='text-sm text-red-600'>
+        <p id='attentionThreshold-error' role='alert' className='text-sm text-red-600'>
           {state.error}
         </p>
       )}
-      {!state.error && state.saved && <p role='status' className='text-sm text-green-700'>Salvo.</p>}
+      {/* Always in the DOM so screen readers announce the change. */}
+      <p role='status' className='text-sm text-green-700 dark:text-green-500'>
+        {!state.error && state.saved ? 'Salvo.' : ''}
+      </p>
       <Button type='submit' disabled={pending}>
         Salvar
       </Button>

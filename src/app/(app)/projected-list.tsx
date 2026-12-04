@@ -6,7 +6,7 @@ import { EntryActions } from './entry-actions'
 import type { Entry } from '@/data/entries'
 import { balanceColor } from '@/projection/balance-color'
 import type { ProjectedDay } from '@/projection/projected-balance'
-import { BALANCE_COLOR_CLASS } from './balance-color-class'
+import { BalanceAmount } from './balance-amount'
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
@@ -68,7 +68,7 @@ function Day({ day, isToday, today, threshold }: { day: ProjectedDay<Entry>; isT
             </span>
           </span>
           <span className='flex items-center gap-2'>
-            <span className={BALANCE_COLOR_CLASS[balanceColor(day.balance, threshold)]}>{formatCents(day.balance)}</span>
+            <BalanceAmount cents={day.balance} color={balanceColor(day.balance, threshold)} />
             <Chevron />
           </span>
         </summary>

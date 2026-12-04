@@ -4,11 +4,11 @@ import { requireUser } from '@/auth/require-user'
 import { listEntries } from '@/data/entries'
 import { getSettings } from '@/data/settings'
 import { db } from '@/lib/db'
-import { formatCents, todayInSaoPaulo } from '@/lib/money'
+import { todayInSaoPaulo } from '@/lib/money'
 import { attentionThreshold, balanceColor } from '@/projection/balance-color'
 import { projectBalances } from '@/projection/projected-balance'
 import { todaysBalance } from '@/projection/todays-balance'
-import { BALANCE_COLOR_CLASS } from './balance-color-class'
+import { BalanceAmount } from './balance-amount'
 import { NewEntryButton } from './new-entry-button'
 import { PastEntries, ProjectedList } from './projected-list'
 
@@ -22,11 +22,8 @@ async function Entries({ today }: { today: string }) {
     <>
       <section className='flex flex-col items-center gap-1 py-8'>
         <p className='text-sm text-zinc-500'>Saldo hoje</p>
-        <p
-          data-testid='todays-balance'
-          className={`text-4xl font-semibold tracking-tight ${BALANCE_COLOR_CLASS[balanceColor(balance, threshold)]}`}
-        >
-          {formatCents(balance)}
+        <p data-testid='todays-balance' className='text-4xl font-semibold tracking-tight'>
+          <BalanceAmount cents={balance} color={balanceColor(balance, threshold)} />
         </p>
       </section>
       {entries.length === 0 && (
