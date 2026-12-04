@@ -1,11 +1,17 @@
+import type { EntryStatus } from '../entries/entry-types'
 import { type BalanceEntry, signedAmount as signed } from './todays-balance'
 
-export type ProjectedDay<E extends BalanceEntry = BalanceEntry> = {
+export type ProjectableEntry = BalanceEntry & { status: EntryStatus }
+
+export type ProjectedDay<E extends ProjectableEntry = ProjectableEntry> = {
   /** Calendar day as 'YYYY-MM-DD' (America/Sao_Paulo). */
   date: string
   /** Saldo projetado: everything up to and including this day, in integer cents. */
   balance: number
-  /** The entries dated on this day (not the earlier ones that only feed the balance). */
+  /**
+   * The entries of this day. An overdue entry (planned, dated before today) belongs to today.
+   * Confirmed entries from before today only feed the balance.
+   */
   entries: E[]
 }
 
@@ -24,14 +30,16 @@ function addMonths(date: string, months: number): string {
 
 // Saldo projetado of each day from today up to, not including, the same date 12 months later.
 // One pass over the entries: no work per day beyond adding that day's entries.
-// Only entries count here; planned daily spending, recurrences and cards come in later tickets.
-export function projectBalances<E extends BalanceEntry>(entries: readonly E[], today: string): ProjectedDay<E>[] {
+// An overdue entry counts as of today. Only entries count here; planned daily spending, recurrences and cards come in later tickets.
+export function projectBalances<E extends ProjectableEntry>(entries: readonly E[], today: string): ProjectedDay<E>[] {
   const end = addMonths(today, 12)
   let balance = 0
   const byDay = new Map<string, E[]>()
   for (const entry of entries) {
-    if (entry.date < today) balance += signed(entry)
-    else if (entry.date < end) byDay.set(entry.date, [...(byDay.get(entry.date) ?? []), entry])
+    const overdue = entry.status === 'planned' && entry.date < today
+    const date = overdue ? today : entry.date
+    if (date < today) balance += signed(entry)
+    else if (date < end) byDay.set(date, [...(byDay.get(date) ?? []), entry])
   }
 
   const days: ProjectedDay<E>[] = []
