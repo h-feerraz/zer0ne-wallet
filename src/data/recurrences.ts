@@ -7,7 +7,7 @@ import { toEntry, type Entry } from './entries'
 
 export type RecurrenceInput = Omit<RecurrenceRecord, 'id'>
 
-const toRecord = (row: {
+export const toRecord = (row: {
   id: string
   type: RecurrenceRecord['type']
   amountCents: number
@@ -26,7 +26,7 @@ const toRecord = (row: {
   endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
 })
 
-const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
+export const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
 
 // Every function takes the id of the session user and only touches that user's rows.
 
