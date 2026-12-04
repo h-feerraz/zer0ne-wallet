@@ -4,6 +4,10 @@ import { execSync } from 'node:child_process'
 
 const run = (command) => execSync(command, { stdio: 'inherit' })
 
+// The client lives in src/generated (gitignored). With a cached install, postinstall does not
+// run, so generate it here every time.
+run('prisma generate --config prisma7.config.ts')
+
 if (process.env.VERCEL_ENV === 'production') {
   run('prisma migrate deploy --config prisma7.config.ts')
 } else {
