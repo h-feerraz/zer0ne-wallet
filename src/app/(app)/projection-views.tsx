@@ -101,13 +101,22 @@ export function ProjectionViews({ days, today, history }: {
   history: React.ReactNode
 }) {
   const router = useRouter()
-  const lastRefresh = useRef(0)
+  const attemptedDay = useRef('')
   useEffect(() => {
     const checkDay = () => {
-      if (todayInSaoPaulo() !== today && Date.now() - lastRefresh.current >= 10_000) {
-        lastRefresh.current = Date.now()
-        router.refresh()
+      const deviceDay = todayInSaoPaulo()
+      if (deviceDay === today) return
+      const attempt = `${today}:${deviceDay}`
+      if (attemptedDay.current === attempt) return
+      attemptedDay.current = attempt
+      // Keep the limit through a component remount if the device clock disagrees with the server.
+      try {
+        if (sessionStorage.getItem('projection-day-refresh') === attempt) return
+        sessionStorage.setItem('projection-day-refresh', attempt)
+      } catch {
+        // The in-memory limit still applies when storage is unavailable.
       }
+      router.refresh()
     }
     checkDay()
     const interval = window.setInterval(checkDay, 10_000)
