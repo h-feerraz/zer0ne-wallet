@@ -127,7 +127,13 @@ export function DayDetails({ day, today }: { day: WalletDay; today: string }) {
 
 // Visualização Lista: one row per day, grouped by month. Tapping a day opens its entries.
 export function ProjectedList({ days, today }: { days: WalletDay[]; today: string }) {
-  const months = Map.groupBy(days, (day) => day.date.slice(0, 7))
+  const months = new Map<string, WalletDay[]>()
+  for (const day of days) {
+    const month = day.date.slice(0, 7)
+    const group = months.get(month)
+    if (group) group.push(day)
+    else months.set(month, [day])
+  }
   return (
     <div className='mx-auto flex w-full max-w-md flex-col gap-4 px-6 pb-24'>
       {[...months].map(([month, monthDays]) => (
