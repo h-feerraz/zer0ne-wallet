@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/auth/require-user'
+import { createDailyExpense, deleteDailyExpense } from '@/data/daily-expenses'
 import { confirmEntry, createEntry, deleteEntry, updateEntry } from '@/data/entries'
 import { editAll, editFollowing, editOnlyThis, previewEditAll, skipOccurrence } from '@/data/recurrence-scopes'
 import { confirmOccurrence, createRecurrence, deleteRecurrence } from '@/data/recurrences'
@@ -76,8 +77,22 @@ function tooManyOverdue(startDate: string, repeat: { every: { count: number; uni
     : null
 }
 
+// Gasto do diário: registered on the day it happened, so never after today. It does not repeat.
+async function createDailyExpenseFromForm(previous: EntryFormState, form: FormData, userId: string): Promise<EntryFormState> {
+  const dateAndAmount = readDateAndAmount(form)
+  if ('error' in dateAndAmount) return { ...previous, error: dateAndAmount.error }
+  if (dateAndAmount.date > todayInSaoPaulo()) return { ...previous, error: 'Um gasto do diário não pode ter data futura.' }
+  if (String(form.get('every') ?? '').trim() !== '') return { ...previous, error: 'Um gasto do diário não se repete.' }
+  const description = String(form.get('description') ?? '').trim()
+  return save(previous, async () => {
+    await createDailyExpense(db, userId, { ...dateAndAmount, description })
+    return true
+  }, SAVE_ERROR)
+}
+
 export async function createEntryAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
   const userId = await requireUser()
+  if (form.get('type') === 'daily') return createDailyExpenseFromForm(previous, form, userId)
   const fields = readEntryFields(form)
   if ('error' in fields) return { ...previous, error: fields.error }
   const repeat = readRepeat(form, fields.date)
@@ -183,4 +198,9 @@ export async function skipOccurrenceAction(previous: EntryFormState, form: FormD
     () => skipOccurrence(db, userId, { recurrenceId: String(form.get('recurrenceId') ?? ''), occurrenceDate: String(form.get('occurrenceDate') ?? '') }),
     'Não foi possível excluir só esta ocorrência.',
   )
+}
+
+export async function deleteDailyExpenseAction(previous: EntryFormState, form: FormData): Promise<EntryFormState> {
+  const userId = await requireUser()
+  return save(previous, () => deleteDailyExpense(db, userId, String(form.get('id') ?? '')), 'Gasto não encontrado.')
 }

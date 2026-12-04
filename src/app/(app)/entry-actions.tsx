@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useState } from 'react'
 import { Check, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -16,44 +16,11 @@ import {
   editRecurrenceAction,
   skipOccurrenceAction,
   updateEntryAction,
-  type EntryFormState,
 } from './actions'
+import { DeleteForm } from './delete-form'
 import { EntryForm } from './entry-form'
 
 type Mode = 'check' | 'edit' | 'delete'
-
-function DeleteForm({
-  action: deleteAction,
-  hidden,
-  label = 'Excluir',
-  onSaved,
-}: {
-  action: (previous: EntryFormState, form: FormData) => Promise<EntryFormState>
-  hidden: Record<string, string>
-  label?: string
-  onSaved: () => void
-}) {
-  const [state, action, pending] = useActionState(async (previous: EntryFormState, form: FormData) => {
-    const next = await deleteAction(previous, form)
-    if (next.saved !== previous.saved) onSaved()
-    return next
-  }, {})
-  return (
-    <form action={action} className='flex flex-col gap-3'>
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type='hidden' name={name} value={value} />
-      ))}
-      {state.error && (
-        <p role='alert' className='text-sm text-red-600'>
-          {state.error}
-        </p>
-      )}
-      <Button type='submit' variant='destructive' disabled={pending}>
-        {label}
-      </Button>
-    </form>
-  )
-}
 
 // Check, edit and delete for one entry. Each opens a dialog; closing it discards what was typed.
 // An occurrence of a recurrence, or the entry that stands in for one, is edited in a scope (only this,

@@ -7,8 +7,15 @@ import { SettingsForm } from './settings-form'
 
 async function Settings() {
   const settings = await getSettings(db, await requireUser())
-  const threshold = settings.attentionThresholdCents
-  return <SettingsForm attentionThreshold={threshold === null ? '' : centsToReais(threshold)} />
+  const asText = (cents: number | null) => (cents === null ? '' : centsToReais(cents))
+  return (
+    <SettingsForm
+      values={{
+        plannedDailySpending: asText(settings.plannedDailySpendingCents),
+        attentionThreshold: asText(settings.attentionThresholdCents),
+      }}
+    />
+  )
 }
 
 export default function SettingsPage() {

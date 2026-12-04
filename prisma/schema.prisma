@@ -8,18 +8,19 @@ datasource db {
 }
 
 model User {
-  id            String       @id
+  id            String         @id
   name          String
-  email         String       @unique
-  emailVerified Boolean      @default(false)
+  email         String         @unique
+  emailVerified Boolean        @default(false)
   image         String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   sessions      Session[]
   accounts      Account[]
   entries       Entry[]
   recurrences   Recurrence[]
   settings      Settings?
+  dailyExpenses DailyExpense[]
 
   @@map("user")
 }
@@ -157,10 +158,25 @@ model RecurrenceSkip {
 
 // Configuração: one row per user, created on first save. Null means "use the default".
 model Settings {
-  userId                  String   @id
-  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  attentionThresholdCents Int?
-  updatedAt               DateTime @updatedAt
+  userId                    String   @id
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attentionThresholdCents   Int?
+  plannedDailySpendingCents Int?
+  updatedAt                 DateTime @updatedAt
 
   @@map("settings")
+}
+
+// Gasto do diário: one variable expense, outside the card, on the day it happened. Integer cents, positive.
+model DailyExpense {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  amountCents Int
+  description String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, date])
+  @@map("daily_expense")
 }
