@@ -21,6 +21,7 @@ model User {
   recurrences   Recurrence[]
   settings      Settings?
   dailyExpenses DailyExpense[]
+  cards         Card[]
 
   @@map("user")
 }
@@ -139,6 +140,7 @@ model Recurrence {
   anchorDay     Int?
   entries       Entry[]
   skips         RecurrenceSkip[]
+  cardRule      CardRecurrence?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
@@ -181,4 +183,67 @@ model DailyExpense {
 
   @@index([userId, date])
   @@map("daily_expense")
+}
+
+model Card {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  closingDay  Int
+  dueDay      Int
+  archivedOn  DateTime?         @db.Date
+  purchases   CardPurchase[]
+  payments    StatementPayment[]
+  rules       CardRecurrence[]
+
+  @@index([userId])
+  @@map("card")
+}
+
+// The billing dates at registration keep existing installments stable when the card is edited.
+model CardPurchase {
+  id          String   @id @default(cuid())
+  cardId      String
+  card        Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  amountCents Int
+  description String   @default("")
+  installments Int
+  closingDay  Int
+  dueDay      Int
+  recurrenceId String?
+  recurrence  CardRecurrence? @relation(fields: [recurrenceId], references: [recurrenceId], onDelete: SetNull)
+  occurrenceDate DateTime? @db.Date
+
+  @@unique([recurrenceId, occurrenceDate])
+  @@index([cardId, date])
+  @@map("card_purchase")
+}
+
+model CardRecurrence {
+  recurrenceId String     @id
+  recurrence   Recurrence @relation(fields: [recurrenceId], references: [id], onDelete: Cascade)
+  cardId       String
+  card         Card       @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  installments Int
+  closingDay   Int
+  dueDay       Int
+  purchases    CardPurchase[]
+
+  @@index([cardId])
+  @@map("card_recurrence")
+}
+
+// Unchecked statements are derived. Only the actual payment and its comparison total are persisted.
+model StatementPayment {
+  cardId             String
+  card               Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  dueDate            DateTime @db.Date
+  date               DateTime @db.Date
+  amountCents        Int
+  purchaseTotalCents BigInt
+
+  @@id([cardId, dueDate])
+  @@map("statement_payment")
 }
