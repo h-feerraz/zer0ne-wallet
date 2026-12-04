@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import { projectBalances } from './projected-balance'
+import { todaysBalance } from './todays-balance'
+
+// Seam 1: amounts are integer cents, dates are 'YYYY-MM-DD' in America/Sao_Paulo.
+// The window is 12 months starting today, and ends the day before the same date a year later.
+const today = '2026-12-10'
+
+const balanceOn = (days: ReturnType<typeof projectBalances>, date: string) =>
+  days.find((day) => day.date === date)?.balance
+
+describe('projectBalances', () => {
+  it('lists one day per day of the next 12 months, starting today', () => {
+    const days = projectBalances([], today)
+
+    expect(days).toHaveLength(365)
+    expect(days[0]).toEqual({ date: '2026-12-10', balance: 0, entries: [] })
+    expect(days.at(-1)?.date).toBe('2027-12-09')
+  })
+
+  it('carries the balance forward day by day, with future entries', () => {
+    const entries = [
+      { type: 'income', date: '2026-12-01', amountCents: 100_000 },
+      { type: 'expense', date: '2026-12-12', amountCents: 30_000 },
+      { type: 'saving', date: '2026-12-14', amountCents: 10_000 },
+      { type: 'income', date: '2027-01-05', amountCents: 250_000 },
+    ] as const
+    const days = projectBalances(entries, today)
+
+    expect(days.slice(0, 6).map((day) => day.balance)).toEqual([
+      100_000, // 10th: starts from what already happened
+      100_000, // 11th
+      70_000, // 12th: expense
+      70_000, // 13th
+      60_000, // 14th: saving leaves the balance
+      60_000, // 15th
+    ])
+    expect(balanceOn(days, '2027-01-04')).toBe(60_000)
+    expect(balanceOn(days, '2027-01-05')).toBe(310_000)
+    expect(days.at(-1)?.balance).toBe(310_000)
+  })
+
+  it("matches today's balance shown on the home screen", () => {
+    const entries = [
+      { type: 'income', date: '2026-11-20', amountCents: 80_000 },
+      { type: 'expense', date: '2026-12-10', amountCents: 5_000 },
+      { type: 'income', date: '2026-12-11', amountCents: 999 },
+    ] as const
+
+    expect(projectBalances(entries, today)[0].balance).toBe(75_000)
+    expect(projectBalances(entries, today)[0].balance).toBe(todaysBalance(entries, today))
+  })
+
+  it('includes the last day of the window and leaves out the first day after it', () => {
+    const entries = [
+      { type: 'income', date: '2027-12-09', amountCents: 1_000 },
+      { type: 'income', date: '2027-12-10', amountCents: 50_000 },
+    ] as const
+    const days = projectBalances(entries, today)
+
+    expect(days.at(-1)).toMatchObject({ date: '2027-12-09', balance: 1_000 })
+    expect(days.at(-1)?.entries).toHaveLength(1)
+    expect(days.some((day) => day.date === '2027-12-10')).toBe(false)
+  })
+
+  it('ignores entries beyond the window', () => {
+    const entries = [{ type: 'expense', date: '2030-01-01', amountCents: 9_999 }] as const
+
+    expect(projectBalances(entries, today).every((day) => day.balance === 0)).toBe(true)
+  })
+
+  it('lists the entries of each day, and only the entries of that day', () => {
+    const lunch = { type: 'expense', date: '2026-12-11', amountCents: 2_000 } as const
+    const rent = { type: 'expense', date: '2026-12-11', amountCents: 90_000 } as const
+    const old = { type: 'income', date: '2026-12-01', amountCents: 5_000 } as const
+    const days = projectBalances([old, lunch, rent], today)
+
+    expect(days[0].entries).toEqual([]) // an entry before today counts in the balance, but is not a day's entry
+    expect(days[1].entries).toEqual([lunch, rent])
+    expect(days[1].balance).toBe(5_000 - 2_000 - 90_000)
+  })
+
+  it('crosses the end of a month and of a year without skipping or repeating a day', () => {
+    const dates = projectBalances([], today).map((day) => day.date)
+
+    expect(dates.slice(20, 23)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01'])
+    expect(dates.indexOf('2027-02-28') + 1).toBe(dates.indexOf('2027-03-01'))
+    expect(new Set(dates).size).toBe(dates.length)
+  })
+
+  it('knows leap days, and a window that starts on one ends on the last day of the month a year later', () => {
+    const fromFebruary27 = projectBalances([], '2028-02-27').map((day) => day.date)
+    expect(fromFebruary27.slice(0, 4)).toEqual(['2028-02-27', '2028-02-28', '2028-02-29', '2028-03-01'])
+
+    const fromLeapDay = projectBalances([], '2028-02-29')
+    expect(fromLeapDay.at(-1)?.date).toBe('2029-02-27')
+  })
+})
