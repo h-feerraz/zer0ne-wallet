@@ -5,6 +5,7 @@ import { nextCookies } from 'better-auth/next-js'
 import type { PrismaClient } from '../generated/prisma/client'
 import { db as appDb } from '../lib/db'
 import { parseAllowedEmails } from './allowed-emails'
+import { authBaseUrl } from './base-url'
 import { SIGN_UP_CLOSED_CODE, SIGN_UP_CLOSED_MESSAGE } from './error-messages'
 
 export const EXAMPLE_SECRET = 'replace-with-a-random-secret'
@@ -32,6 +33,7 @@ export function createAuth({
   }
   return betterAuth({
     secret,
+    baseURL: authBaseUrl(),
     // Keep attempt counts in the database: serverless instances do not share memory,
     // so the default in-memory limit would not stop password guessing. Active in production only.
     rateLimit: { storage: 'database' },

@@ -28,7 +28,7 @@ O banco de produção é PostgreSQL no Supabase (São Paulo), ligado à Vercel p
 
 - `POSTGRES_URL`: transaction pooler (porta 6543), usada pelo app. `DATABASE_URL`, se definida, tem prioridade.
 - `POSTGRES_URL_NON_POOLING`: conexão de sessão (porta 5432), usada pelas migrações. `DIRECT_URL`, se definida, tem prioridade. Na Vercel nunca se usa a URL do pooler de transação para migrar.
-- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` e `ALLOWED_EMAILS`: login e cadastro restrito (veja `.env.example`). `BETTER_AUTH_SECRET` é obrigatório em produção: o app não inicia sem um segredo real.
+- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` e `ALLOWED_EMAILS`: login e cadastro restrito (veja `.env.example`). Sem `BETTER_AUTH_URL`, a produção usa o domínio de produção da Vercel. `BETTER_AUTH_SECRET` é obrigatório em produção: o app não inicia sem um segredo real.
 
 **Passo obrigatório após o primeiro deploy:** crie a sua própria conta logo em seguida, antes de divulgar a URL. O cadastro não verifica o e-mail, então, até a conta existir, qualquer pessoa que souber um e-mail da lista de permitidos pode se cadastrar com ele.
 
