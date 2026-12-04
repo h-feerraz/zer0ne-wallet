@@ -64,3 +64,17 @@ export async function deleteEntry(db: PrismaClient, userId: string, id: string):
   const { count } = await db.entry.deleteMany({ where: { id, userId } })
   return count > 0
 }
+
+// The check: the money really moved, on this date and for this amount.
+export async function confirmEntry(
+  db: PrismaClient,
+  userId: string,
+  id: string,
+  actual: { date: string; amountCents: number },
+): Promise<boolean> {
+  const { count } = await db.entry.updateMany({
+    where: { id, userId },
+    data: { status: 'confirmed', date: new Date(`${actual.date}T00:00:00Z`), amountCents: actual.amountCents },
+  })
+  return count > 0
+}

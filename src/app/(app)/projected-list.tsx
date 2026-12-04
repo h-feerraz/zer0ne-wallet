@@ -1,6 +1,8 @@
 import { ChevronDown } from 'lucide-react'
 import { ENTRY_TYPE_LABELS } from '@/entries/entry-types'
 import { formatCents } from '@/lib/money'
+import { entryStatus, type DisplayStatus } from '@/entries/entry-status'
+import { EntryActions } from './entry-actions'
 import type { Entry } from '@/data/entries'
 import type { ProjectedDay } from '@/projection/projected-balance'
 
@@ -8,23 +10,34 @@ const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'num
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`)
 
-function EntryRows({ entries, showDate = false }: { entries: Entry[]; showDate?: boolean }) {
+const STATUS_LABEL: Record<DisplayStatus, string> = { planned: 'Previsto', confirmed: 'Confirmado', overdue: 'Atrasado' }
+const STATUS_STYLE: Record<DisplayStatus, string> = {
+  planned: 'text-zinc-500',
+  confirmed: 'text-green-700',
+  overdue: 'font-medium text-red-600',
+}
+
+function EntryRows({ entries, today, showDate = false }: { entries: Entry[]; today: string; showDate?: boolean }) {
   return (
     <ul className='mb-3 flex flex-col gap-2 rounded-md bg-zinc-50 px-3 py-2 dark:bg-zinc-900'>
-      {entries.map((entry) => (
-        <li key={entry.id} className='flex items-center justify-between gap-4 text-sm'>
-          <span className='flex flex-col'>
-            <span>{entry.description || ENTRY_TYPE_LABELS[entry.type]}</span>
-            <span className='text-xs text-zinc-500'>
-              {showDate ? `${dayFormat.format(asDate(entry.date))} · ` : ''}
-              {ENTRY_TYPE_LABELS[entry.type]}
+      {entries.map((entry) => {
+        const status = entryStatus(entry, today)
+        return (
+          <li key={entry.id} data-testid='entry' data-status={status} className='flex items-center justify-between gap-2 text-sm'>
+            <span className='flex min-w-0 flex-col'>
+              <span className='truncate'>{entry.description || ENTRY_TYPE_LABELS[entry.type]}</span>
+              <span className='text-xs text-zinc-500'>
+                {showDate || status === 'overdue' ? `${dayFormat.format(asDate(entry.date))} · ` : ''}
+                {ENTRY_TYPE_LABELS[entry.type]} · <span className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</span>
+              </span>
             </span>
-          </span>
-          <span className={entry.type === 'income' ? 'text-green-700' : ''}>
-            {entry.type === 'income' ? '+' : '−'} {formatCents(entry.amountCents)}
-          </span>
-        </li>
-      ))}
+            <span className={entry.type === 'income' ? 'ml-auto text-green-700' : 'ml-auto'}>
+              {entry.type === 'income' ? '+' : '−'} {formatCents(entry.amountCents)}
+            </span>
+            <EntryActions entry={entry} />
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -33,8 +46,9 @@ function Chevron() {
   return <ChevronDown aria-hidden className='size-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180' />
 }
 
-function Day({ day, isToday }: { day: ProjectedDay<Entry>; isToday: boolean }) {
+function Day({ day, isToday, today }: { day: ProjectedDay<Entry>; isToday: boolean; today: string }) {
   const count = day.entries.length
+  const overdue = day.entries.filter((entry) => entryStatus(entry, today) === 'overdue').length
   return (
     <li>
       <details className='group' data-testid='projected-day' data-date={day.date}>
@@ -46,6 +60,9 @@ function Day({ day, isToday }: { day: ProjectedDay<Entry>; isToday: boolean }) {
             </span>
             <span className='text-xs text-zinc-500'>
               {count === 0 ? 'Sem lançamentos' : count === 1 ? '1 lançamento' : `${count} lançamentos`}
+              {overdue > 0 && (
+                <span className='text-red-600'> · {overdue === 1 ? '1 atrasado' : `${overdue} atrasados`}</span>
+              )}
             </span>
           </span>
           <span className='flex items-center gap-2'>
@@ -53,14 +70,14 @@ function Day({ day, isToday }: { day: ProjectedDay<Entry>; isToday: boolean }) {
             <Chevron />
           </span>
         </summary>
-        {count > 0 && <EntryRows entries={day.entries} />}
+        {count > 0 && <EntryRows entries={day.entries} today={today} />}
       </details>
     </li>
   )
 }
 
 // Visualização Lista: one row per day, grouped by month. Tapping a day opens its entries.
-export function ProjectedList({ days }: { days: ProjectedDay<Entry>[] }) {
+export function ProjectedList({ days, today }: { days: ProjectedDay<Entry>[]; today: string }) {
   const months = Map.groupBy(days, (day) => day.date.slice(0, 7))
   return (
     <div className='mx-auto flex w-full max-w-md flex-col gap-4 px-6 pb-24'>
@@ -71,7 +88,7 @@ export function ProjectedList({ days }: { days: ProjectedDay<Entry>[] }) {
           </h2>
           <ul className='divide-y'>
             {monthDays.map((day) => (
-              <Day key={day.date} day={day} isToday={day === days[0]} />
+              <Day key={day.date} day={day} isToday={day === days[0]} today={today} />
             ))}
           </ul>
         </section>
@@ -80,9 +97,9 @@ export function ProjectedList({ days }: { days: ProjectedDay<Entry>[] }) {
   )
 }
 
-// Entries dated before today count in today's balance but have no day in the List, so they
-// are kept reachable here, most recent first. Overdue handling comes with #8.
-export function PastEntries({ entries }: { entries: Entry[] }) {
+// Confirmed entries dated before today count in today's balance but have no day in the List,
+// so they are kept reachable here, most recent first. Overdue ones are on today's day instead.
+export function PastEntries({ entries, today }: { entries: Entry[]; today: string }) {
   if (entries.length === 0) return null
   const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date))
   return (
@@ -94,7 +111,7 @@ export function PastEntries({ entries }: { entries: Entry[] }) {
           </span>
           <Chevron />
         </summary>
-        <EntryRows entries={sorted} showDate />
+        <EntryRows entries={sorted} today={today} showDate />
       </details>
     </div>
   )

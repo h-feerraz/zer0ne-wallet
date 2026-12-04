@@ -20,10 +20,10 @@ describe('projectBalances', () => {
 
   it('carries the balance forward day by day, with future entries', () => {
     const entries = [
-      { type: 'income', date: '2026-12-01', amountCents: 100_000 },
-      { type: 'expense', date: '2026-12-12', amountCents: 30_000 },
-      { type: 'saving', date: '2026-12-14', amountCents: 10_000 },
-      { type: 'income', date: '2027-01-05', amountCents: 250_000 },
+      { type: 'income', date: '2026-12-01', amountCents: 100_000, status: 'confirmed' },
+      { type: 'expense', date: '2026-12-12', amountCents: 30_000, status: 'planned' },
+      { type: 'saving', date: '2026-12-14', amountCents: 10_000, status: 'planned' },
+      { type: 'income', date: '2027-01-05', amountCents: 250_000, status: 'planned' },
     ] as const
     const days = projectBalances(entries, today)
 
@@ -42,9 +42,9 @@ describe('projectBalances', () => {
 
   it("matches today's balance shown on the home screen", () => {
     const entries = [
-      { type: 'income', date: '2026-11-20', amountCents: 80_000 },
-      { type: 'expense', date: '2026-12-10', amountCents: 5_000 },
-      { type: 'income', date: '2026-12-11', amountCents: 999 },
+      { type: 'income', date: '2026-11-20', amountCents: 80_000, status: 'confirmed' },
+      { type: 'expense', date: '2026-12-10', amountCents: 5_000, status: 'planned' },
+      { type: 'income', date: '2026-12-11', amountCents: 999, status: 'planned' },
     ] as const
 
     expect(projectBalances(entries, today)[0].balance).toBe(75_000)
@@ -53,8 +53,8 @@ describe('projectBalances', () => {
 
   it('includes the last day of the window and leaves out the first day after it', () => {
     const entries = [
-      { type: 'income', date: '2027-12-09', amountCents: 1_000 },
-      { type: 'income', date: '2027-12-10', amountCents: 50_000 },
+      { type: 'income', date: '2027-12-09', amountCents: 1_000, status: 'planned' },
+      { type: 'income', date: '2027-12-10', amountCents: 50_000, status: 'planned' },
     ] as const
     const days = projectBalances(entries, today)
 
@@ -64,15 +64,15 @@ describe('projectBalances', () => {
   })
 
   it('ignores entries beyond the window', () => {
-    const entries = [{ type: 'expense', date: '2030-01-01', amountCents: 9_999 }] as const
+    const entries = [{ type: 'expense', date: '2030-01-01', amountCents: 9_999, status: 'planned' }] as const
 
     expect(projectBalances(entries, today).every((day) => day.balance === 0)).toBe(true)
   })
 
   it('lists the entries of each day, and only the entries of that day', () => {
-    const lunch = { type: 'expense', date: '2026-12-11', amountCents: 2_000 } as const
-    const rent = { type: 'expense', date: '2026-12-11', amountCents: 90_000 } as const
-    const old = { type: 'income', date: '2026-12-01', amountCents: 5_000 } as const
+    const lunch = { type: 'expense', date: '2026-12-11', amountCents: 2_000, status: 'planned' } as const
+    const rent = { type: 'expense', date: '2026-12-11', amountCents: 90_000, status: 'planned' } as const
+    const old = { type: 'income', date: '2026-12-01', amountCents: 5_000, status: 'confirmed' } as const
     const days = projectBalances([old, lunch, rent], today)
 
     expect(days[0].entries).toEqual([]) // an entry before today counts in the balance, but is not a day's entry
@@ -98,9 +98,9 @@ describe('projectBalances', () => {
 
   it('does not depend on the order of the entries', () => {
     const entries = [
-      { type: 'expense', date: '2026-12-20', amountCents: 5_000 },
-      { type: 'income', date: '2026-12-01', amountCents: 20_000 },
-      { type: 'income', date: '2026-12-15', amountCents: 1_000 },
+      { type: 'expense', date: '2026-12-20', amountCents: 5_000, status: 'planned' },
+      { type: 'income', date: '2026-12-01', amountCents: 20_000, status: 'confirmed' },
+      { type: 'income', date: '2026-12-15', amountCents: 1_000, status: 'planned' },
     ] as const
 
     const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date))
@@ -109,14 +109,84 @@ describe('projectBalances', () => {
     )
   })
 
-  it('keeps a flat balance when every entry is in the past', () => {
+  it('keeps a flat balance when every entry is confirmed and in the past', () => {
     const entries = [
-      { type: 'income', date: '2026-11-01', amountCents: 50_000 },
-      { type: 'expense', date: '2026-12-09', amountCents: 20_000 },
+      { type: 'income', date: '2026-11-01', amountCents: 50_000, status: 'confirmed' },
+      { type: 'expense', date: '2026-12-09', amountCents: 20_000, status: 'confirmed' },
     ] as const
 
     const days = projectBalances(entries, today)
     expect(new Set(days.map((day) => day.balance))).toEqual(new Set([30_000]))
     expect(days.every((day) => day.entries.length === 0)).toBe(true)
   })
+
+  describe('overdue entries (planned, dated before today)', () => {
+    const overdueRent = { type: 'expense', date: '2026-12-05', amountCents: 40_000, status: 'planned' } as const
+    const salary = { type: 'income', date: '2026-12-01', amountCents: 100_000, status: 'confirmed' } as const
+
+    it('counts in the balance of today', () => {
+      const days = projectBalances([salary, overdueRent], today)
+
+      expect(days[0].balance).toBe(60_000)
+      expect(days[0].balance).toBe(todaysBalance([salary, overdueRent], today))
+    })
+
+    it("appears on today's day, and not on the day it was planned for", () => {
+      const days = projectBalances([salary, overdueRent], today)
+
+      expect(days[0].entries).toEqual([overdueRent])
+      expect(days.flatMap((day) => day.entries).filter((entry) => entry === overdueRent)).toHaveLength(1)
+    })
+
+    it('keeps a confirmed past entry out of the days, since it already happened', () => {
+      expect(projectBalances([salary], today)[0].entries).toEqual([])
+    })
+
+    it('lists overdue entries first in today, oldest first', () => {
+      const olderOverdue = { type: 'expense', date: '2026-12-01', amountCents: 1_000, status: 'planned' } as const
+      const ofToday = { type: 'income', date: today, amountCents: 5_000, status: 'planned' } as const
+
+      const days = projectBalances([ofToday, overdueRent, olderOverdue], today)
+
+      expect(days[0].entries).toEqual([olderOverdue, overdueRent, ofToday])
+    })
+
+    it('carries the overdue amount into every later day', () => {
+      const days = projectBalances([salary, overdueRent], today)
+
+      expect(days.every((day) => day.balance === 60_000)).toBe(true)
+    })
+  })
+
+  describe('confirming an entry with its real date and amount', () => {
+    const planned = { type: 'expense', date: '2026-12-20', amountCents: 30_000, status: 'planned' } as const
+
+    it('moves the effect to the real date', () => {
+      const confirmedEarlier = { ...planned, status: 'confirmed', date: '2026-12-12' } as const
+      const days = projectBalances([confirmedEarlier], today)
+
+      expect(balanceOn(days, '2026-12-11')).toBe(0)
+      expect(balanceOn(days, '2026-12-12')).toBe(-30_000)
+      expect(days.find((day) => day.date === '2026-12-12')?.entries).toEqual([confirmedEarlier])
+      expect(days.find((day) => day.date === '2026-12-20')?.entries).toEqual([])
+    })
+
+    it('changes the balance by the real amount, not the planned one', () => {
+      const confirmedForLess = { ...planned, status: 'confirmed', amountCents: 27_550 } as const
+
+      expect(balanceOn(projectBalances([planned], today), '2026-12-31')).toBe(-30_000)
+      expect(balanceOn(projectBalances([confirmedForLess], today), '2026-12-31')).toBe(-27_550)
+    })
+
+    it('turns an overdue entry into a past one when confirmed with a past date', () => {
+      const overdue = { ...planned, date: '2026-12-05' } as const
+      const confirmed = { ...overdue, status: 'confirmed', date: '2026-12-08', amountCents: 31_000 } as const
+
+      expect(projectBalances([overdue], today)[0].entries).toEqual([overdue])
+      const after = projectBalances([confirmed], today)
+      expect(after[0].entries).toEqual([])
+      expect(after[0].balance).toBe(-31_000)
+    })
+  })
 })
+
