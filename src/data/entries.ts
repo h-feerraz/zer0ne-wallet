@@ -10,13 +10,15 @@ export type EntryInput = {
   description: string
 }
 
-const toEntry = (row: {
+export const toEntry = (row: {
   id: string
   type: EntryType
   status: EntryStatus
   date: Date
   amountCents: number
   description: string
+  recurrenceId: string | null
+  occurrenceDate: Date | null
 }) => ({
   id: row.id,
   type: row.type,
@@ -24,6 +26,8 @@ const toEntry = (row: {
   date: row.date.toISOString().slice(0, 10),
   amountCents: row.amountCents,
   description: row.description,
+  recurrenceId: row.recurrenceId,
+  occurrenceDate: row.occurrenceDate?.toISOString().slice(0, 10) ?? null,
 })
 
 export type Entry = ReturnType<typeof toEntry>

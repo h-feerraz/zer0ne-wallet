@@ -1,0 +1,92 @@
+import { Prisma } from '../generated/prisma/client'
+import type { PrismaClient } from '../generated/prisma/client'
+import { addDays } from '../projection/calendar'
+import { occurrences } from '../recurrence/occurrences'
+import type { RecurrenceRecord } from '../recurrence/expand'
+import { toEntry, type Entry } from './entries'
+
+export type RecurrenceInput = Omit<RecurrenceRecord, 'id'>
+
+const toRecord = (row: {
+  id: string
+  type: RecurrenceRecord['type']
+  amountCents: number
+  description: string
+  startDate: Date
+  intervalCount: number
+  intervalUnit: RecurrenceRecord['every']['unit']
+  endDate: Date | null
+}): RecurrenceRecord => ({
+  id: row.id,
+  type: row.type,
+  amountCents: row.amountCents,
+  description: row.description,
+  startDate: row.startDate.toISOString().slice(0, 10),
+  every: { count: row.intervalCount, unit: row.intervalUnit },
+  endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
+})
+
+const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
+
+// Every function takes the id of the session user and only touches that user's rows.
+
+export async function createRecurrence(db: PrismaClient, userId: string, input: RecurrenceInput): Promise<RecurrenceRecord> {
+  const row = await db.recurrence.create({
+    data: {
+      userId,
+      type: input.type,
+      amountCents: input.amountCents,
+      description: input.description,
+      startDate: asDate(input.startDate),
+      intervalCount: input.every.count,
+      intervalUnit: input.every.unit,
+      endDate: input.endDate ? asDate(input.endDate) : null,
+    },
+  })
+  return toRecord(row)
+}
+
+export async function listRecurrences(db: PrismaClient, userId: string): Promise<RecurrenceRecord[]> {
+  const rows = await db.recurrence.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } })
+  return rows.map(toRecord)
+}
+
+// Deletes the rule and, with it, every occurrence not yet acted on. Entries already confirmed stay,
+// as plain entries: the money did move.
+export async function deleteRecurrence(db: PrismaClient, userId: string, id: string): Promise<boolean> {
+  const { count } = await db.recurrence.deleteMany({ where: { id, userId } })
+  return count > 0
+}
+
+// The check on one occurrence: it gets an entry of its own, from the rule, with the real date
+// and amount. Returns null when the rule is not the user's, the date is not an occurrence of it,
+// or that occurrence already has its entry.
+export async function confirmOccurrence(
+  db: PrismaClient,
+  userId: string,
+  input: { recurrenceId: string; occurrenceDate: string; date: string; amountCents: number },
+): Promise<Entry | null> {
+  const rule = await db.recurrence.findFirst({ where: { id: input.recurrenceId, userId } })
+  if (!rule) return null
+  const isOccurrence = occurrences(toRecord(rule), input.occurrenceDate, addDays(input.occurrenceDate, 1)).includes(input.occurrenceDate)
+  if (!isOccurrence) return null
+
+  try {
+    const row = await db.entry.create({
+      data: {
+        userId,
+        type: rule.type,
+        description: rule.description,
+        status: 'confirmed',
+        date: asDate(input.date),
+        amountCents: input.amountCents,
+        recurrenceId: rule.id,
+        occurrenceDate: asDate(input.occurrenceDate),
+      },
+    })
+    return toEntry(row)
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null
+    throw error
+  }
+}
